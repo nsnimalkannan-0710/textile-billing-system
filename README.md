@@ -39,7 +39,13 @@ Requires **Java 17+** (JDK 17+ to build, JRE 17+ to run).
 # Run tests and build executable fat JAR (requires Apache Maven on PATH)
 mvn clean package
 
-# Launch the desktop application
+# Launch the desktop application (no console window)
+"Start Textile Billing.bat"
+
+# Optional: Create a Desktop shortcut with the custom Textile Shop icon
+"Create Desktop Shortcut.bat"
+
+# Or run directly via Java
 java -jar target\TextileBilling.jar
 ```
 

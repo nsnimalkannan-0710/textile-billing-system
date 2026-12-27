@@ -5,6 +5,7 @@ import com.textilebilling.service.AppContext;
 import com.textilebilling.storage.AppPaths;
 import com.textilebilling.ui.DashboardFrame;
 import com.textilebilling.ui.LoginDialog;
+import com.textilebilling.ui.Theme;
 import java.awt.Font;
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
@@ -19,6 +20,7 @@ public final class Main {
 
     public static void main(String[] args) {
         setupLookAndFeel();
+        Theme.applyTaskbarIcon();
 
         SwingUtilities.invokeLater(() -> {
             AppContext context;

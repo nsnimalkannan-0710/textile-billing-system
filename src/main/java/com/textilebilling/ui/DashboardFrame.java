@@ -61,6 +61,7 @@ public class DashboardFrame extends JFrame {
     public DashboardFrame(AppContext context) {
         this.context = context;
         setTitle(context.getSettingsService().getSettings().getShopName() + " — Textile Billing System");
+        Theme.applyAppIcon(this);
         setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);
         setMinimumSize(new Dimension(1120, 700));
         setSize(1280, 800);

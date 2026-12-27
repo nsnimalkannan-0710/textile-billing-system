@@ -28,6 +28,7 @@ public class LoginDialog extends JDialog {
 
     public LoginDialog(Frame owner, AppContext context) {
         super(owner, "Sign In — " + context.getSettingsService().getSettings().getShopName(), true);
+        com.textilebilling.ui.Theme.applyAppIcon(this);
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
         setResizable(false);
 

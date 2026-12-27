@@ -6,6 +6,13 @@ import java.awt.Component;
 import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.Font;
+import java.awt.Image;
+import java.awt.Taskbar;
+import java.awt.Window;
+import java.net.URL;
+import java.util.ArrayList;
+import java.util.List;
+import javax.imageio.ImageIO;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JLabel;
@@ -190,5 +197,53 @@ public final class Theme {
     public static boolean confirm(Component parent, String title, String message) {
         return JOptionPane.showConfirmDialog(parent, message, title,
                 JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE) == JOptionPane.YES_OPTION;
+    }
+
+    public static List<Image> loadAppIcons() {
+        String[] paths = {
+                "/icons/app-icon-16.png",
+                "/icons/app-icon-32.png",
+                "/icons/app-icon-48.png",
+                "/icons/app-icon-64.png",
+                "/icons/app-icon-128.png",
+                "/icons/app-icon.png"
+        };
+        List<Image> icons = new ArrayList<>();
+        for (String path : paths) {
+            URL url = Theme.class.getResource(path);
+            if (url != null) {
+                try {
+                    Image img = ImageIO.read(url);
+                    if (img != null) {
+                        icons.add(img);
+                    }
+                } catch (Exception ignored) {
+                }
+            }
+        }
+        return icons;
+    }
+
+    public static void applyAppIcon(Window window) {
+        List<Image> icons = loadAppIcons();
+        if (!icons.isEmpty() && window != null) {
+            window.setIconImages(icons);
+        }
+    }
+
+    public static void applyTaskbarIcon() {
+        try {
+            if (Taskbar.isTaskbarSupported()) {
+                Taskbar taskbar = Taskbar.getTaskbar();
+                if (taskbar.isSupported(Taskbar.Feature.ICON_IMAGE)) {
+                    List<Image> icons = loadAppIcons();
+                    if (!icons.isEmpty()) {
+                        taskbar.setIconImage(icons.get(icons.size() - 1));
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+            // Safely ignore on platforms where Taskbar icon override is unsupported
+        }
     }
 }
