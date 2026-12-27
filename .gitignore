@@ -1,0 +1,26 @@
+# Build outputs
+target/
+*.class
+*.log
+
+# Local tooling (downloaded Maven)
+.tools/
+
+# Runtime shop data (keep out of source control)
+data/
+bills/
+backups/
+logs/
+barcodes/
+
+# IDE files
+.idea/
+*.iml
+.vscode/
+.classpath
+.project
+.settings/
+
+# OS files
+Thumbs.db
+.DS_Store
