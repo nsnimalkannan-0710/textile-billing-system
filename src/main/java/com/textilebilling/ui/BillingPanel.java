@@ -8,6 +8,7 @@ import com.textilebilling.model.PaymentMethod;
 import com.textilebilling.model.ShopSettings;
 import com.textilebilling.service.AppContext;
 import com.textilebilling.service.BarcodeService.LookupResult;
+import com.textilebilling.service.BillingService;
 import com.textilebilling.service.BillingService.BillRequest;
 import com.textilebilling.util.ValidationUtils;
 import java.awt.BorderLayout;
@@ -59,6 +60,7 @@ public class BillingPanel extends JPanel {
     // Checkout sidebar fields
     private final JTextField customerNameField = new JTextField();
     private final JTextField customerPhoneField = new JTextField();
+    private final JComboBox<String> placeOfSupplyBox = new JComboBox<>(SettingsPanel.INDIAN_STATES);
     private final JComboBox<PaymentMethod> paymentBox = new JComboBox<>(PaymentMethod.values());
     private final JTextField paymentRefField = new JTextField();
     private final JComboBox<String> billDiscTypeBox = new JComboBox<>(new String[]{"Percent (%)", "Flat Amount"});
@@ -71,6 +73,7 @@ public class BillingPanel extends JPanel {
     private final JLabel taxableVal = new JLabel("0.00");
     private final JLabel cgstVal = new JLabel("0.00");
     private final JLabel sgstVal = new JLabel("0.00");
+    private final JLabel igstVal = new JLabel("0.00");
     private final JLabel roundOffVal = new JLabel("0.00");
     private final JLabel grandTotalVal = new JLabel("Rs. 0.00");
     private final JLabel changeDueVal = new JLabel("Rs. 0.00");
@@ -179,18 +182,21 @@ public class BillingPanel extends JPanel {
         JButton plusBtn = Theme.secondaryButton("+ Qty");
         JButton setQtyBtn = Theme.secondaryButton("Set Qty");
         JButton discBtn = Theme.secondaryButton("Line Disc %");
+        JButton gstChoiceBtn = Theme.secondaryButton("GST 5/18%");
         JButton removeBtn = Theme.secondaryButton("Remove Item");
 
         minusBtn.addActionListener(e -> changeSelectedQty(-1));
         plusBtn.addActionListener(e -> changeSelectedQty(1));
         setQtyBtn.addActionListener(e -> promptSetQty());
         discBtn.addActionListener(e -> promptLineDiscount());
+        gstChoiceBtn.addActionListener(e -> promptGarmentGstChoiceForSelected());
         removeBtn.addActionListener(e -> removeSelectedLine());
 
         lineBtns.add(minusBtn);
         lineBtns.add(plusBtn);
         lineBtns.add(setQtyBtn);
         lineBtns.add(discBtn);
+        lineBtns.add(gstChoiceBtn);
         lineBtns.add(removeBtn);
         cartToolbar.add(lineBtns, BorderLayout.EAST);
 
@@ -229,17 +235,19 @@ public class BillingPanel extends JPanel {
         gc.fill = GridBagConstraints.HORIZONTAL;
         gc.anchor = GridBagConstraints.WEST;
 
+        placeOfSupplyBox.setEditable(true);
         addFormRow(fields, gc, 0, "Customer Name", customerNameField);
         addFormRow(fields, gc, 1, "Phone", customerPhoneField);
-        addFormRow(fields, gc, 2, "Payment Method", paymentBox);
-        addFormRow(fields, gc, 3, "Payment Ref", paymentRefField);
+        addFormRow(fields, gc, 2, "Place of Supply", placeOfSupplyBox);
+        addFormRow(fields, gc, 3, "Payment Method", paymentBox);
+        addFormRow(fields, gc, 4, "Payment Ref", paymentRefField);
 
         JPanel discRow = new JPanel(new BorderLayout(4, 0));
         discRow.setOpaque(false);
         discRow.add(billDiscTypeBox, BorderLayout.WEST);
         discRow.add(billDiscField, BorderLayout.CENTER);
-        addFormRow(fields, gc, 4, "Bill Discount", discRow);
-        addFormRow(fields, gc, 5, "Amount Paid", amountPaidField);
+        addFormRow(fields, gc, 5, "Bill Discount", discRow);
+        addFormRow(fields, gc, 6, "Amount Paid", amountPaidField);
 
         DocumentListener recalcListener = new DocumentListener() {
             @Override
@@ -260,6 +268,11 @@ public class BillingPanel extends JPanel {
         billDiscField.getDocument().addDocumentListener(recalcListener);
         amountPaidField.getDocument().addDocumentListener(recalcListener);
         billDiscTypeBox.addActionListener(e -> recalculateAndRender());
+        placeOfSupplyBox.addActionListener(e -> recalculateAndRender());
+        java.awt.Component posEditor = placeOfSupplyBox.getEditor().getEditorComponent();
+        if (posEditor instanceof JTextField posTf) {
+            posTf.getDocument().addDocumentListener(recalcListener);
+        }
 
         // Summary rows
         JPanel totals = new JPanel(new GridLayout(0, 2, 4, 4));
@@ -274,6 +287,7 @@ public class BillingPanel extends JPanel {
         addTotalPair(totals, "Taxable Amount", taxableVal);
         addTotalPair(totals, "CGST", cgstVal);
         addTotalPair(totals, "SGST", sgstVal);
+        addTotalPair(totals, "IGST", igstVal);
         addTotalPair(totals, "Round Off", roundOffVal);
 
         JPanel grandBox = new JPanel(new BorderLayout());
@@ -358,6 +372,9 @@ public class BillingPanel extends JPanel {
 
     public void refreshSettingsIndicators() {
         ShopSettings s = context.getSettingsService().getSettings();
+        if (cartItems.isEmpty()) {
+            placeOfSupplyBox.setSelectedItem(s.getShopState());
+        }
         if (s.isGstEnabled()) {
             gstModeBadge.setText("GST: " + s.getTaxPricingMode().name());
             gstModeBadge.setForeground(Theme.PRIMARY);
@@ -569,6 +586,7 @@ public class BillingPanel extends JPanel {
         cartItems.clear();
         customerNameField.setText("");
         customerPhoneField.setText("");
+        placeOfSupplyBox.setSelectedItem(context.getSettingsService().getSettings().getShopState());
         paymentRefField.setText("");
         billDiscField.setText("0");
         amountPaidField.setText("");
@@ -583,6 +601,8 @@ public class BillingPanel extends JPanel {
         req.items = new ArrayList<>(cartItems);
         req.customerName = customerNameField.getText();
         req.customerPhone = customerPhoneField.getText();
+        Object posObj = placeOfSupplyBox.getEditor().getItem();
+        req.placeOfSupply = posObj != null ? posObj.toString().trim() : "";
         req.paymentMethod = (PaymentMethod) paymentBox.getSelectedItem();
         req.paymentReference = paymentRefField.getText();
 
@@ -629,7 +649,7 @@ public class BillingPanel extends JPanel {
                     ValidationUtils.formatPlainMoney(item.getUnitPrice()),
                     item.getQuantity(),
                     ValidationUtils.formatPlainMoney(item.getDiscountPercent()),
-                    preview.isGstEnabled() ? ValidationUtils.formatPlainMoney(item.getGstRate()) : "-",
+                    !preview.isGstEnabled() ? "-" : (item.isGstChoiceRequired() ? "CHOOSE 5/18" : ValidationUtils.formatPlainMoney(item.getGstRate())),
                     ValidationUtils.formatPlainMoney(item.getLineTotal())
             });
         }
@@ -643,9 +663,57 @@ public class BillingPanel extends JPanel {
         taxableVal.setText(ValidationUtils.formatPlainMoney(preview.getTaxableTotal()));
         cgstVal.setText(ValidationUtils.formatPlainMoney(preview.getCgstTotal()));
         sgstVal.setText(ValidationUtils.formatPlainMoney(preview.getSgstTotal()));
+        igstVal.setText(ValidationUtils.formatPlainMoney(preview.getIgstTotal()));
         roundOffVal.setText(ValidationUtils.formatPlainMoney(preview.getRoundOff()));
         grandTotalVal.setText(ValidationUtils.formatMoney(preview.getGrandTotal(), cur));
         changeDueVal.setText(ValidationUtils.formatMoney(preview.getChangeDue(), cur));
+    }
+
+    private void promptGarmentGstChoiceForSelected() {
+        int row = cartTable.getSelectedRow();
+        if (row < 0 || row >= cartItems.size()) {
+            Theme.showInfo(this, "Select Item", "Select a bill row first.");
+            focusBarcodeField();
+            return;
+        }
+        Bill preview = context.getBillingService().calculatePreview(buildRequest());
+        BillItem computed = preview.getItems().get(row);
+        if (!computed.isGstChoiceRequired()) {
+            Theme.showInfo(this, "Automatic GST",
+                    "GST for '" + computed.getProductName() + "' is determined automatically ("
+                            + ValidationUtils.formatPlainMoney(computed.getGstRate()) + "%). "
+                            + "Manual 5%/18% selection only applies when a GST-inclusive garment (HSN 61/62) is between Rs. 2,625 and Rs. 2,950 per piece.");
+            focusBarcodeField();
+            return;
+        }
+        if (chooseGstRateForIndex(row, computed.getProductName())) {
+            recalculateAndRender();
+            cartTable.setRowSelectionInterval(row, row);
+        }
+        focusBarcodeField();
+    }
+
+    private boolean chooseGstRateForIndex(int index, String productName) {
+        String[] options = {"5% GST", "18% GST"};
+        int choice = JOptionPane.showOptionDialog(
+                this,
+                "GST-inclusive garment '" + productName + "' is priced between Rs. 2,625 and Rs. 2,950 per piece.\n"
+                        + "Please choose the applicable GST rate:",
+                "Choose GST Rate (5% or 18%)",
+                JOptionPane.DEFAULT_OPTION,
+                JOptionPane.QUESTION_MESSAGE,
+                null,
+                options,
+                null
+        );
+        if (choice == 0) {
+            cartItems.get(index).setChosenGstRate(BillingService.GARMENT_GST_LOW);
+            return true;
+        } else if (choice == 1) {
+            cartItems.get(index).setChosenGstRate(BillingService.GARMENT_GST_HIGH);
+            return true;
+        }
+        return false;
     }
 
     private void completeSale(boolean openPreview) {
@@ -655,6 +723,22 @@ public class BillingPanel extends JPanel {
             return;
         }
         try {
+            // Require cashier choice for any ambiguous GST-inclusive HSN 61/62 items before saving
+            Bill preview = context.getBillingService().calculatePreview(buildRequest());
+            List<BillItem> computed = preview.getItems();
+            for (int i = 0; i < computed.size(); i++) {
+                if (computed.get(i).isGstChoiceRequired()) {
+                    boolean picked = chooseGstRateForIndex(i, computed.get(i).getProductName());
+                    if (!picked) {
+                        setFeedback("GST rate selection (5% or 18%) is required for '"
+                                + computed.get(i).getProductName() + "'.", FeedbackType.WARNING);
+                        focusBarcodeField();
+                        return;
+                    }
+                }
+            }
+            recalculateAndRender();
+
             BillRequest req = buildRequest();
             // Validate discount and amount paid strictly on submit
             String discText = billDiscField.getText().trim();

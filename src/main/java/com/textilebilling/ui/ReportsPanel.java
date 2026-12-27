@@ -105,7 +105,7 @@ public class ReportsPanel extends JPanel {
         JPanel historyCard = Theme.card();
         historyCard.setLayout(new BorderLayout(0, 10));
         billsModel = new DefaultTableModel(
-                new String[]{"Invoice #", "Date / Time", "Customer", "Items", "Payment", "Discount", "Tax", "Grand Total"}, 0) {
+                new String[]{"Invoice #", "Date / Time", "Customer", "Place of Supply", "Items", "Payment", "Discount", "CGST+SGST", "IGST", "Grand Total"}, 0) {
             @Override
             public boolean isCellEditable(int row, int col) {
                 return false;
@@ -113,10 +113,11 @@ public class ReportsPanel extends JPanel {
         };
         billsTable = new JTable(billsModel);
         Theme.styleTable(billsTable);
-        billsTable.getColumnModel().getColumn(3).setCellRenderer(Theme.centerAlignedRenderer());
-        billsTable.getColumnModel().getColumn(5).setCellRenderer(Theme.rightAlignedRenderer());
+        billsTable.getColumnModel().getColumn(4).setCellRenderer(Theme.centerAlignedRenderer());
         billsTable.getColumnModel().getColumn(6).setCellRenderer(Theme.rightAlignedRenderer());
         billsTable.getColumnModel().getColumn(7).setCellRenderer(Theme.rightAlignedRenderer());
+        billsTable.getColumnModel().getColumn(8).setCellRenderer(Theme.rightAlignedRenderer());
+        billsTable.getColumnModel().getColumn(9).setCellRenderer(Theme.rightAlignedRenderer());
         billsTable.addMouseListener(new MouseAdapter() {
             @Override
             public void mouseClicked(MouseEvent e) {
@@ -157,7 +158,7 @@ public class ReportsPanel extends JPanel {
         sumTop.add(paymentBreakdownLabel, BorderLayout.EAST);
 
         summaryModel = new DefaultTableModel(
-                new String[]{"Period", "Bills", "Items Sold", "Discounts", "GST Tax", "Net Sales"}, 0) {
+                new String[]{"Period", "Bills", "Items Sold", "Discounts", "CGST", "SGST", "IGST", "Total Tax", "Net Sales"}, 0) {
             @Override
             public boolean isCellEditable(int row, int col) {
                 return false;
@@ -170,6 +171,9 @@ public class ReportsPanel extends JPanel {
         summaryTable.getColumnModel().getColumn(3).setCellRenderer(Theme.rightAlignedRenderer());
         summaryTable.getColumnModel().getColumn(4).setCellRenderer(Theme.rightAlignedRenderer());
         summaryTable.getColumnModel().getColumn(5).setCellRenderer(Theme.rightAlignedRenderer());
+        summaryTable.getColumnModel().getColumn(6).setCellRenderer(Theme.rightAlignedRenderer());
+        summaryTable.getColumnModel().getColumn(7).setCellRenderer(Theme.rightAlignedRenderer());
+        summaryTable.getColumnModel().getColumn(8).setCellRenderer(Theme.rightAlignedRenderer());
 
         summaryCard.add(sumTop, BorderLayout.NORTH);
         summaryCard.add(new JScrollPane(summaryTable), BorderLayout.CENTER);
@@ -213,14 +217,17 @@ public class ReportsPanel extends JPanel {
             billsModel.setRowCount(0);
             for (Bill b : currentBills) {
                 BigDecimal disc = b.getLineDiscountTotal().add(b.getBillDiscountAmount());
+                BigDecimal cgstSgst = b.getCgstTotal().add(b.getSgstTotal());
                 billsModel.addRow(new Object[]{
                         b.getInvoiceNumber(),
                         b.getTimestamp() != null ? ValidationUtils.DATE_TIME_FMT.format(b.getTimestamp()) : "-",
                         ValidationUtils.isBlank(b.getCustomerName()) ? "Walk-in" : b.getCustomerName(),
+                        ValidationUtils.isBlank(b.getPlaceOfSupply()) ? "-" : b.getPlaceOfSupply(),
                         b.getTotalQuantity(),
                         b.getPaymentMethod().getDisplayName(),
                         ValidationUtils.formatPlainMoney(disc),
-                        ValidationUtils.formatPlainMoney(b.getTaxTotal()),
+                        ValidationUtils.formatPlainMoney(cgstSgst),
+                        ValidationUtils.formatPlainMoney(b.getIgstTotal()),
                         ValidationUtils.formatMoney(b.getGrandTotal(), cur)
                 });
             }
@@ -237,6 +244,9 @@ public class ReportsPanel extends JPanel {
                         r.billCount,
                         r.itemsSold,
                         ValidationUtils.formatPlainMoney(r.discountTotal),
+                        ValidationUtils.formatPlainMoney(r.cgstTotal),
+                        ValidationUtils.formatPlainMoney(r.sgstTotal),
+                        ValidationUtils.formatPlainMoney(r.igstTotal),
                         ValidationUtils.formatPlainMoney(r.taxTotal),
                         ValidationUtils.formatMoney(r.netSales, cur)
                 });

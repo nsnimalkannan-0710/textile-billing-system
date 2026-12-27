@@ -24,6 +24,11 @@ public class BillItem {
     private BigDecimal taxAmount = BigDecimal.ZERO;
     private BigDecimal cgstAmount = BigDecimal.ZERO;
     private BigDecimal sgstAmount = BigDecimal.ZERO;
+    private BigDecimal igstAmount = BigDecimal.ZERO;
+    /** Explicit 5% or 18% choice made by cashier for ambiguous inclusive HSN 61/62 items. */
+    private BigDecimal chosenGstRate;
+    /** Set during calculation when an inclusive HSN 61/62 item falls in (2625, 2950] with no valid choice. */
+    private boolean gstChoiceRequired;
     private BigDecimal lineTotal = BigDecimal.ZERO;
 
     public BillItem() {
@@ -48,6 +53,9 @@ public class BillItem {
         c.taxAmount = this.taxAmount;
         c.cgstAmount = this.cgstAmount;
         c.sgstAmount = this.sgstAmount;
+        c.igstAmount = this.igstAmount;
+        c.chosenGstRate = this.chosenGstRate;
+        c.gstChoiceRequired = this.gstChoiceRequired;
         c.lineTotal = this.lineTotal;
         return c;
     }
@@ -186,6 +194,30 @@ public class BillItem {
 
     public void setSgstAmount(BigDecimal sgstAmount) {
         this.sgstAmount = sgstAmount;
+    }
+
+    public BigDecimal getIgstAmount() {
+        return igstAmount != null ? igstAmount : BigDecimal.ZERO;
+    }
+
+    public void setIgstAmount(BigDecimal igstAmount) {
+        this.igstAmount = igstAmount;
+    }
+
+    public BigDecimal getChosenGstRate() {
+        return chosenGstRate;
+    }
+
+    public void setChosenGstRate(BigDecimal chosenGstRate) {
+        this.chosenGstRate = chosenGstRate;
+    }
+
+    public boolean isGstChoiceRequired() {
+        return gstChoiceRequired;
+    }
+
+    public void setGstChoiceRequired(boolean gstChoiceRequired) {
+        this.gstChoiceRequired = gstChoiceRequired;
     }
 
     public BigDecimal getLineTotal() {

@@ -44,6 +44,9 @@ public class ReportService {
         public int billCount;
         public int itemsSold;
         public BigDecimal discountTotal = BigDecimal.ZERO;
+        public BigDecimal cgstTotal = BigDecimal.ZERO;
+        public BigDecimal sgstTotal = BigDecimal.ZERO;
+        public BigDecimal igstTotal = BigDecimal.ZERO;
         public BigDecimal taxTotal = BigDecimal.ZERO;
         public BigDecimal netSales = BigDecimal.ZERO;
     }
@@ -101,6 +104,9 @@ public class ReportService {
             row.billCount++;
             row.itemsSold += bill.getTotalQuantity();
             row.discountTotal = row.discountTotal.add(bill.getLineDiscountTotal()).add(bill.getBillDiscountAmount());
+            row.cgstTotal = row.cgstTotal.add(bill.getCgstTotal());
+            row.sgstTotal = row.sgstTotal.add(bill.getSgstTotal());
+            row.igstTotal = row.igstTotal.add(bill.getIgstTotal());
             row.taxTotal = row.taxTotal.add(bill.getTaxTotal());
             row.netSales = row.netSales.add(bill.getGrandTotal());
         }

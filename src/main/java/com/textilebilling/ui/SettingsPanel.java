@@ -44,7 +44,18 @@ public class SettingsPanel extends JPanel {
     private final JTextField shopNameField = new JTextField(26);
     private final JTextField addr1Field = new JTextField(26);
     private final JTextField addr2Field = new JTextField(26);
+    private final JComboBox<String> shopStateBox = new JComboBox<>(INDIAN_STATES);
     private final JTextField phoneField = new JTextField(20);
+
+    public static final String[] INDIAN_STATES = {
+            "Andhra Pradesh", "Arunachal Pradesh", "Assam", "Bihar", "Chhattisgarh",
+            "Delhi", "Goa", "Gujarat", "Haryana", "Himachal Pradesh", "Jammu and Kashmir",
+            "Jharkhand", "Karnataka", "Kerala", "Ladakh", "Madhya Pradesh", "Maharashtra",
+            "Manipur", "Meghalaya", "Mizoram", "Nagaland", "Odisha", "Puducherry",
+            "Punjab", "Rajasthan", "Sikkim", "Tamil Nadu", "Telangana", "Tripura",
+            "Uttar Pradesh", "Uttarakhand", "West Bengal", "Chandigarh",
+            "Andaman and Nicobar Islands", "Dadra and Nagar Haveli and Daman and Diu", "Lakshadweep"
+    };
     private final JTextField emailField = new JTextField(22);
     private final JTextField gstinField = new JTextField(20);
     private final JTextField currencyField = new JTextField(8);
@@ -95,20 +106,22 @@ public class SettingsPanel extends JPanel {
         gc.anchor = GridBagConstraints.WEST;
         gc.fill = GridBagConstraints.HORIZONTAL;
 
+        shopStateBox.setEditable(true);
         addRow(shopTab, gc, 0, "Shop Name *", shopNameField);
         addRow(shopTab, gc, 1, "Address Line 1", addr1Field);
         addRow(shopTab, gc, 2, "Address Line 2", addr2Field);
-        addRow(shopTab, gc, 3, "Phone", phoneField);
-        addRow(shopTab, gc, 4, "Email", emailField);
-        addRow(shopTab, gc, 5, "GSTIN", gstinField);
-        addRow(shopTab, gc, 6, "Currency Symbol", currencyField);
-        addRow(shopTab, gc, 7, "Invoice Prefix", prefixField);
-        addRow(shopTab, gc, 8, "Next Invoice Number", nextInvField);
-        addRow(shopTab, gc, 9, "Default Invoice Format", formatBox);
+        addRow(shopTab, gc, 3, "Shop State (for GST/IGST)", shopStateBox);
+        addRow(shopTab, gc, 4, "Phone", phoneField);
+        addRow(shopTab, gc, 5, "Email", emailField);
+        addRow(shopTab, gc, 6, "GSTIN", gstinField);
+        addRow(shopTab, gc, 7, "Currency Symbol", currencyField);
+        addRow(shopTab, gc, 8, "Invoice Prefix", prefixField);
+        addRow(shopTab, gc, 9, "Next Invoice Number", nextInvField);
+        addRow(shopTab, gc, 10, "Default Invoice Format", formatBox);
         footerArea.setLineWrap(true);
-        addRow(shopTab, gc, 10, "Receipt Footer Message", new JScrollPane(footerArea));
+        addRow(shopTab, gc, 11, "Receipt Footer Message", new JScrollPane(footerArea));
         gc.gridx = 1;
-        gc.gridy = 11;
+        gc.gridy = 12;
         shopTab.add(repeatIncrementCheck, gc);
 
         // Tab 2: Tax & Security
@@ -225,6 +238,7 @@ public class SettingsPanel extends JPanel {
         shopNameField.setText(s.getShopName());
         addr1Field.setText(s.getAddressLine1());
         addr2Field.setText(s.getAddressLine2());
+        shopStateBox.setSelectedItem(s.getShopState());
         phoneField.setText(s.getPhone());
         emailField.setText(s.getEmail());
         gstinField.setText(s.getGstin());
@@ -267,6 +281,8 @@ public class SettingsPanel extends JPanel {
             s.setShopName(shopNameField.getText().trim());
             s.setAddressLine1(addr1Field.getText().trim());
             s.setAddressLine2(addr2Field.getText().trim());
+            Object stateObj = shopStateBox.getEditor().getItem();
+            s.setShopState(stateObj != null ? stateObj.toString().trim() : "");
             s.setPhone(phoneField.getText().trim());
             s.setEmail(emailField.getText().trim());
             s.setGstin(gstinField.getText().trim());

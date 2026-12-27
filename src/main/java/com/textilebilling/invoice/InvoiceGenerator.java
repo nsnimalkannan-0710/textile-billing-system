@@ -78,7 +78,7 @@ public class InvoiceGenerator {
 
                 // Metadata box
                 cs.setStrokingColor(0.82f, 0.85f, 0.88f);
-                cs.addRect(margin, y - 48f, contentWidth, 48f);
+                cs.addRect(margin, y - 58f, contentWidth, 58f);
                 cs.stroke();
 
                 drawText(cs, FONT_BOLD, 9.5f, margin + 10, y - 16, "Invoice No: ");
@@ -88,20 +88,29 @@ public class InvoiceGenerator {
                         bill.getTimestamp() != null ? ValidationUtils.DATE_TIME_FMT.format(bill.getTimestamp()) : "-");
                 drawText(cs, FONT_BOLD, 9.5f, margin + 10, y - 43, "Cashier: ");
                 drawText(cs, FONT_REGULAR, 9.5f, margin + 72, y - 43, safe(bill.getCashierName()));
+                drawText(cs, FONT_BOLD, 9.5f, margin + 10, y - 55, "Shop State: ");
+                drawText(cs, FONT_REGULAR, 9.5f, margin + 72, y - 55,
+                        isBlank(bill.getShopState()) ? (isBlank(settings.getShopState()) ? "-" : safe(settings.getShopState())) : safe(bill.getShopState()));
 
                 float rightCol = margin + contentWidth / 2f + 10;
                 drawText(cs, FONT_BOLD, 9.5f, rightCol, y - 16, "Customer: ");
-                drawText(cs, FONT_REGULAR, 9.5f, rightCol + 62, y - 16,
+                drawText(cs, FONT_REGULAR, 9.5f, rightCol + 78, y - 16,
                         isBlank(bill.getCustomerName()) ? "Walk-in Customer" : safe(bill.getCustomerName()));
                 drawText(cs, FONT_BOLD, 9.5f, rightCol, y - 30, "Phone: ");
-                drawText(cs, FONT_REGULAR, 9.5f, rightCol + 62, y - 30,
+                drawText(cs, FONT_REGULAR, 9.5f, rightCol + 78, y - 30,
                         isBlank(bill.getCustomerPhone()) ? "-" : safe(bill.getCustomerPhone()));
                 drawText(cs, FONT_BOLD, 9.5f, rightCol, y - 43, "Payment: ");
                 String payLabel = bill.getPaymentMethod().getDisplayName()
                         + (isBlank(bill.getPaymentReference()) ? "" : " (" + safe(bill.getPaymentReference()) + ")");
-                drawText(cs, FONT_REGULAR, 9.5f, rightCol + 62, y - 43, payLabel);
+                drawText(cs, FONT_REGULAR, 9.5f, rightCol + 78, y - 43, payLabel);
+                drawText(cs, FONT_BOLD, 9.5f, rightCol, y - 55, "Place of Supply: ");
+                String posLabel = isBlank(bill.getPlaceOfSupply())
+                        ? (isBlank(settings.getShopState()) ? "-" : safe(settings.getShopState()))
+                        : safe(bill.getPlaceOfSupply());
+                drawText(cs, FONT_REGULAR, 9.5f, rightCol + 88, y - 55,
+                        posLabel + (bill.isGstEnabled() && bill.isInterState() ? " (IGST)" : ""));
 
-                y -= 62f;
+                y -= 72f;
 
                 // Item table columns (sum = contentWidth = 515.27)
                 float[] colWidths = {26f, 165f, 70f, 32f, 52f, 44f, 36f, 42f, 48.27f};
@@ -176,40 +185,73 @@ public class InvoiceGenerator {
 
                 float bottomStartY = y;
                 if (bill.isGstEnabled() && bill.getTaxTotal().compareTo(BigDecimal.ZERO) > 0) {
+                    String supplyType = bill.isInterState() ? "Inter-State / IGST" : "Intra-State / CGST+SGST";
                     drawText(cs, FONT_BOLD, 9, margin, y - 10,
-                            "GST Tax Breakdown (" + bill.getTaxPricingMode().name() + ")");
+                            "GST Tax Breakdown (" + bill.getTaxPricingMode().name() + " - " + supplyType + ")");
                     y -= 16f;
-                    float[] gCols = {48f, 65f, 56f, 56f, 60f};
-                    String[] gHeaders = {"Rate", "Taxable", "CGST", "SGST", "Total Tax"};
-                    cs.setNonStrokingColor(0.93f, 0.95f, 0.97f);
-                    cs.addRect(margin, y - 16f, leftW, 16f);
-                    cs.fill();
-                    cs.setNonStrokingColor(0.1f, 0.1f, 0.1f);
-                    float gx = margin;
-                    for (int i = 0; i < gHeaders.length; i++) {
-                        if (i == 0) {
-                            drawText(cs, FONT_BOLD, 7.8f, gx + 4, y - 11, gHeaders[i]);
-                        } else {
-                            drawRightText(cs, FONT_BOLD, 7.8f, gx + gCols[i] - 4, y - 11, gHeaders[i]);
-                        }
-                        gx += gCols[i];
-                    }
-                    y -= 16f;
-
                     Map<BigDecimal, BigDecimal[]> slabs = buildGstSlabSummary(bill);
-                    for (Map.Entry<BigDecimal, BigDecimal[]> entry : slabs.entrySet()) {
-                        gx = margin;
-                        BigDecimal[] vals = entry.getValue();
-                        drawText(cs, FONT_REGULAR, 8f, gx + 4, y - 11, stripTrailingZero(entry.getKey()) + "%");
-                        gx += gCols[0];
-                        drawRightText(cs, FONT_REGULAR, 8f, gx + gCols[1] - 4, y - 11, ValidationUtils.formatPlainMoney(vals[0]));
-                        gx += gCols[1];
-                        drawRightText(cs, FONT_REGULAR, 8f, gx + gCols[2] - 4, y - 11, ValidationUtils.formatPlainMoney(vals[1]));
-                        gx += gCols[2];
-                        drawRightText(cs, FONT_REGULAR, 8f, gx + gCols[3] - 4, y - 11, ValidationUtils.formatPlainMoney(vals[2]));
-                        gx += gCols[3];
-                        drawRightText(cs, FONT_REGULAR, 8f, gx + gCols[4] - 4, y - 11, ValidationUtils.formatPlainMoney(vals[3]));
-                        y -= 15f;
+                    if (bill.isInterState()) {
+                        float[] gCols = {58f, 80f, 72f, 75f};
+                        String[] gHeaders = {"Rate", "Taxable", "IGST", "Total Tax"};
+                        cs.setNonStrokingColor(0.93f, 0.95f, 0.97f);
+                        cs.addRect(margin, y - 16f, leftW, 16f);
+                        cs.fill();
+                        cs.setNonStrokingColor(0.1f, 0.1f, 0.1f);
+                        float gx = margin;
+                        for (int i = 0; i < gHeaders.length; i++) {
+                            if (i == 0) {
+                                drawText(cs, FONT_BOLD, 7.8f, gx + 4, y - 11, gHeaders[i]);
+                            } else {
+                                drawRightText(cs, FONT_BOLD, 7.8f, gx + gCols[i] - 4, y - 11, gHeaders[i]);
+                            }
+                            gx += gCols[i];
+                        }
+                        y -= 16f;
+
+                        for (Map.Entry<BigDecimal, BigDecimal[]> entry : slabs.entrySet()) {
+                            gx = margin;
+                            BigDecimal[] vals = entry.getValue();
+                            drawText(cs, FONT_REGULAR, 8f, gx + 4, y - 11, stripTrailingZero(entry.getKey()) + "%");
+                            gx += gCols[0];
+                            drawRightText(cs, FONT_REGULAR, 8f, gx + gCols[1] - 4, y - 11, ValidationUtils.formatPlainMoney(vals[0]));
+                            gx += gCols[1];
+                            drawRightText(cs, FONT_REGULAR, 8f, gx + gCols[2] - 4, y - 11, ValidationUtils.formatPlainMoney(vals[3]));
+                            gx += gCols[2];
+                            drawRightText(cs, FONT_REGULAR, 8f, gx + gCols[3] - 4, y - 11, ValidationUtils.formatPlainMoney(vals[4]));
+                            y -= 15f;
+                        }
+                    } else {
+                        float[] gCols = {48f, 65f, 56f, 56f, 60f};
+                        String[] gHeaders = {"Rate", "Taxable", "CGST", "SGST", "Total Tax"};
+                        cs.setNonStrokingColor(0.93f, 0.95f, 0.97f);
+                        cs.addRect(margin, y - 16f, leftW, 16f);
+                        cs.fill();
+                        cs.setNonStrokingColor(0.1f, 0.1f, 0.1f);
+                        float gx = margin;
+                        for (int i = 0; i < gHeaders.length; i++) {
+                            if (i == 0) {
+                                drawText(cs, FONT_BOLD, 7.8f, gx + 4, y - 11, gHeaders[i]);
+                            } else {
+                                drawRightText(cs, FONT_BOLD, 7.8f, gx + gCols[i] - 4, y - 11, gHeaders[i]);
+                            }
+                            gx += gCols[i];
+                        }
+                        y -= 16f;
+
+                        for (Map.Entry<BigDecimal, BigDecimal[]> entry : slabs.entrySet()) {
+                            gx = margin;
+                            BigDecimal[] vals = entry.getValue();
+                            drawText(cs, FONT_REGULAR, 8f, gx + 4, y - 11, stripTrailingZero(entry.getKey()) + "%");
+                            gx += gCols[0];
+                            drawRightText(cs, FONT_REGULAR, 8f, gx + gCols[1] - 4, y - 11, ValidationUtils.formatPlainMoney(vals[0]));
+                            gx += gCols[1];
+                            drawRightText(cs, FONT_REGULAR, 8f, gx + gCols[2] - 4, y - 11, ValidationUtils.formatPlainMoney(vals[1]));
+                            gx += gCols[2];
+                            drawRightText(cs, FONT_REGULAR, 8f, gx + gCols[3] - 4, y - 11, ValidationUtils.formatPlainMoney(vals[2]));
+                            gx += gCols[3];
+                            drawRightText(cs, FONT_REGULAR, 8f, gx + gCols[4] - 4, y - 11, ValidationUtils.formatPlainMoney(vals[4]));
+                            y -= 15f;
+                        }
                     }
                 }
 
@@ -224,8 +266,12 @@ public class InvoiceGenerator {
                 }
                 if (bill.isGstEnabled()) {
                     ty = drawTotalRow(cs, totalsX, totalsW, ty, "Taxable Value", formatPdfMoney(bill.getTaxableTotal(), cur), false);
-                    ty = drawTotalRow(cs, totalsX, totalsW, ty, "CGST", formatPdfMoney(bill.getCgstTotal(), cur), false);
-                    ty = drawTotalRow(cs, totalsX, totalsW, ty, "SGST", formatPdfMoney(bill.getSgstTotal(), cur), false);
+                    if (bill.isInterState()) {
+                        ty = drawTotalRow(cs, totalsX, totalsW, ty, "IGST", formatPdfMoney(bill.getIgstTotal(), cur), false);
+                    } else {
+                        ty = drawTotalRow(cs, totalsX, totalsW, ty, "CGST", formatPdfMoney(bill.getCgstTotal(), cur), false);
+                        ty = drawTotalRow(cs, totalsX, totalsW, ty, "SGST", formatPdfMoney(bill.getSgstTotal(), cur), false);
+                    }
                 }
                 if (bill.getRoundOff().compareTo(BigDecimal.ZERO) != 0) {
                     ty = drawTotalRow(cs, totalsX, totalsW, ty, "Round Off", formatPdfMoney(bill.getRoundOff(), cur), false);
@@ -339,6 +385,9 @@ public class InvoiceGenerator {
         if (!isBlank(bill.getCustomerName())) {
             lines.add("Cust: " + truncate(safe(bill.getCustomerName()), width - 6));
         }
+        if (!isBlank(bill.getPlaceOfSupply())) {
+            lines.add("POS: " + truncate(safe(bill.getPlaceOfSupply()), width - 5));
+        }
         lines.add(rule);
         lines.add(leftRight("Item / Qty x Rate", "Total", width));
         lines.add(rule);
@@ -368,8 +417,12 @@ public class InvoiceGenerator {
         }
         if (bill.isGstEnabled()) {
             lines.add(leftRight("Taxable:", ValidationUtils.formatPlainMoney(bill.getTaxableTotal()), width));
-            lines.add(leftRight("CGST:", ValidationUtils.formatPlainMoney(bill.getCgstTotal()), width));
-            lines.add(leftRight("SGST:", ValidationUtils.formatPlainMoney(bill.getSgstTotal()), width));
+            if (bill.isInterState()) {
+                lines.add(leftRight("IGST:", ValidationUtils.formatPlainMoney(bill.getIgstTotal()), width));
+            } else {
+                lines.add(leftRight("CGST:", ValidationUtils.formatPlainMoney(bill.getCgstTotal()), width));
+                lines.add(leftRight("SGST:", ValidationUtils.formatPlainMoney(bill.getSgstTotal()), width));
+            }
         }
         if (bill.getRoundOff().compareTo(BigDecimal.ZERO) != 0) {
             lines.add(leftRight("Round Off:", ValidationUtils.formatPlainMoney(bill.getRoundOff()), width));
@@ -502,12 +555,13 @@ public class InvoiceGenerator {
         for (BillItem item : bill.getItems()) {
             BigDecimal rate = item.getGstRate().setScale(2, RoundingMode.HALF_UP);
             BigDecimal[] totals = map.computeIfAbsent(rate, k -> new BigDecimal[]{
-                    BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO
+                    BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO
             });
             totals[0] = totals[0].add(item.getTaxableAmount());
             totals[1] = totals[1].add(item.getCgstAmount());
             totals[2] = totals[2].add(item.getSgstAmount());
-            totals[3] = totals[3].add(item.getTaxAmount());
+            totals[3] = totals[3].add(item.getIgstAmount());
+            totals[4] = totals[4].add(item.getTaxAmount());
         }
         return new LinkedHashMap<>(map);
     }

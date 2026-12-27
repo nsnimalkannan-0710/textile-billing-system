@@ -32,6 +32,11 @@ import java.util.Set;
 public class BillingService {
     private static final BigDecimal HUNDRED = new BigDecimal("100");
     private static final BigDecimal TWO = new BigDecimal("2");
+    public static final BigDecimal GARMENT_GST_LOW = new BigDecimal("5.00");
+    public static final BigDecimal GARMENT_GST_HIGH = new BigDecimal("18.00");
+    public static final BigDecimal GARMENT_EXCLUSIVE_THRESHOLD = new BigDecimal("2500.00");
+    public static final BigDecimal GARMENT_INCLUSIVE_LOW_THRESHOLD = new BigDecimal("2625.00");
+    public static final BigDecimal GARMENT_INCLUSIVE_HIGH_THRESHOLD = new BigDecimal("2950.00");
 
     private final AppPaths paths;
     private final JsonStorage storage;
@@ -65,12 +70,34 @@ public class BillingService {
         public List<BillItem> items = new ArrayList<>();
         public String customerName = "";
         public String customerPhone = "";
+        public String placeOfSupply = "";
         public PaymentMethod paymentMethod = PaymentMethod.CASH;
         public String paymentReference = "";
         public BigDecimal billDiscountPercent = BigDecimal.ZERO;
         public BigDecimal billDiscountFlat = BigDecimal.ZERO;
         public BigDecimal amountPaid;
         public String notes = "";
+    }
+
+    public static boolean isGarmentHsn(String hsnCode) {
+        if (hsnCode == null) {
+            return false;
+        }
+        String trimmed = hsnCode.trim();
+        return trimmed.startsWith("61") || trimmed.startsWith("62");
+    }
+
+    public static boolean isValidGarmentGstChoice(BigDecimal rate) {
+        if (rate == null) {
+            return false;
+        }
+        return rate.compareTo(GARMENT_GST_LOW) == 0 || rate.compareTo(GARMENT_GST_HIGH) == 0;
+    }
+
+    public static boolean isInterStateSupply(String shopState, String placeOfSupply) {
+        String s = ValidationUtils.safeTrim(shopState);
+        String p = ValidationUtils.safeTrim(placeOfSupply);
+        return !s.isEmpty() && !p.isEmpty() && !s.equalsIgnoreCase(p);
     }
 
     public synchronized void reload() {
@@ -109,6 +136,15 @@ public class BillingService {
 
         bill.setGstEnabled(gstEnabled);
         bill.setTaxPricingMode(mode);
+        String shopState = ValidationUtils.safeTrim(settings.getShopState());
+        String placeOfSupply = ValidationUtils.safeTrim(request.placeOfSupply);
+        if (placeOfSupply.isEmpty()) {
+            placeOfSupply = shopState;
+        }
+        boolean interState = gstEnabled && isInterStateSupply(shopState, placeOfSupply);
+        bill.setShopState(shopState);
+        bill.setPlaceOfSupply(placeOfSupply);
+        bill.setInterState(interState);
         bill.setCustomerName(ValidationUtils.safeTrim(request.customerName));
         bill.setCustomerPhone(ValidationUtils.safeTrim(request.customerPhone));
         bill.setPaymentMethod(request.paymentMethod != null ? request.paymentMethod : PaymentMethod.CASH);
@@ -165,6 +201,7 @@ public class BillingService {
         BigDecimal taxTotal = BigDecimal.ZERO;
         BigDecimal cgstTotal = BigDecimal.ZERO;
         BigDecimal sgstTotal = BigDecimal.ZERO;
+        BigDecimal igstTotal = BigDecimal.ZERO;
         BigDecimal netTotalBeforeRounding = BigDecimal.ZERO;
 
         for (int i = 0; i < computedItems.size(); i++) {
@@ -189,14 +226,41 @@ public class BillingService {
                 effectiveLineNet = BigDecimal.ZERO;
             }
 
-            BigDecimal gstRate = gstEnabled ? scale(item.getGstRate()) : BigDecimal.ZERO;
+            BigDecimal gstRate;
+            boolean gstChoiceRequired = false;
+            if (!gstEnabled) {
+                gstRate = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+            } else if (isGarmentHsn(item.getHsnCode()) && item.getQuantity() > 0) {
+                BigDecimal qty = BigDecimal.valueOf(item.getQuantity());
+                if (mode == TaxPricingMode.INCLUSIVE) {
+                    BigDecimal lowMax = GARMENT_INCLUSIVE_LOW_THRESHOLD.multiply(qty);
+                    BigDecimal highMin = GARMENT_INCLUSIVE_HIGH_THRESHOLD.multiply(qty);
+                    if (effectiveLineNet.compareTo(lowMax) <= 0) {
+                        gstRate = GARMENT_GST_LOW;
+                    } else if (effectiveLineNet.compareTo(highMin) > 0) {
+                        gstRate = GARMENT_GST_HIGH;
+                    } else if (isValidGarmentGstChoice(item.getChosenGstRate())) {
+                        gstRate = scale(item.getChosenGstRate());
+                    } else {
+                        gstRate = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+                        gstChoiceRequired = true;
+                    }
+                } else {
+                    // EXCLUSIVE: taxable value of one piece <= Rs. 2,500 -> 5%, else 18%
+                    BigDecimal maxLow = GARMENT_EXCLUSIVE_THRESHOLD.multiply(qty);
+                    gstRate = effectiveLineNet.compareTo(maxLow) <= 0 ? GARMENT_GST_LOW : GARMENT_GST_HIGH;
+                }
+            } else {
+                gstRate = scale(item.getGstRate());
+            }
+
             BigDecimal taxable;
             BigDecimal tax;
             BigDecimal lineTotal;
 
-            if (!gstEnabled || gstRate.compareTo(BigDecimal.ZERO) <= 0) {
+            if (!gstEnabled || gstChoiceRequired || gstRate.compareTo(BigDecimal.ZERO) <= 0) {
                 taxable = effectiveLineNet;
-                tax = BigDecimal.ZERO;
+                tax = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
                 lineTotal = effectiveLineNet;
             } else if (mode == TaxPricingMode.INCLUSIVE) {
                 BigDecimal divisor = BigDecimal.ONE.add(gstRate.divide(HUNDRED, 6, RoundingMode.HALF_UP));
@@ -210,20 +274,33 @@ public class BillingService {
                 lineTotal = scale(taxable.add(tax));
             }
 
-            BigDecimal cgst = scale(tax.divide(TWO, 6, RoundingMode.HALF_UP));
-            BigDecimal sgst = scale(tax.subtract(cgst));
+            BigDecimal cgst;
+            BigDecimal sgst;
+            BigDecimal igst;
+            if (interState) {
+                cgst = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+                sgst = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+                igst = tax;
+            } else {
+                cgst = scale(tax.divide(TWO, 6, RoundingMode.HALF_UP));
+                sgst = scale(tax.subtract(cgst));
+                igst = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+            }
 
             item.setGstRate(gstRate);
+            item.setGstChoiceRequired(gstChoiceRequired);
             item.setTaxableAmount(taxable);
             item.setTaxAmount(tax);
             item.setCgstAmount(cgst);
             item.setSgstAmount(sgst);
+            item.setIgstAmount(igst);
             item.setLineTotal(lineTotal);
 
             taxableTotal = taxableTotal.add(taxable);
             taxTotal = taxTotal.add(tax);
             cgstTotal = cgstTotal.add(cgst);
             sgstTotal = sgstTotal.add(sgst);
+            igstTotal = igstTotal.add(igst);
             netTotalBeforeRounding = netTotalBeforeRounding.add(lineTotal);
         }
 
@@ -254,6 +331,7 @@ public class BillingService {
         bill.setTaxTotal(scale(taxTotal));
         bill.setCgstTotal(scale(cgstTotal));
         bill.setSgstTotal(scale(sgstTotal));
+        bill.setIgstTotal(scale(igstTotal));
         bill.setRoundOff(roundOff);
         bill.setGrandTotal(grandTotal);
         bill.setAmountPaid(amountPaid);
@@ -280,6 +358,14 @@ public class BillingService {
 
         ShopSettings settings = settingsService.getSettings();
         Bill bill = calculateTotals(request, settings);
+
+        for (BillItem item : bill.getItems()) {
+            if (item.isGstChoiceRequired()) {
+                throw new IllegalStateException("Please choose 5% or 18% GST for '"
+                        + item.getProductName()
+                        + "' (GST-inclusive garment price per piece is between Rs. 2,625 and Rs. 2,950).");
+            }
+        }
 
         if (request.amountPaid != null && request.amountPaid.compareTo(BigDecimal.ZERO) > 0
                 && request.amountPaid.compareTo(bill.getGrandTotal()) < 0

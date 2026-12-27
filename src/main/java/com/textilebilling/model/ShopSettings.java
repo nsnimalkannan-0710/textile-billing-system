@@ -10,6 +10,7 @@ public class ShopSettings {
     private String shopName = "Sri Lakshmi Textiles";
     private String addressLine1 = "123 Main Market Road";
     private String addressLine2 = "Chennai, Tamil Nadu - 600001";
+    private String shopState = "Tamil Nadu";
     private String phone = "+91 98765 43210";
     private String email = "";
     private String gstin = "";
@@ -55,6 +56,14 @@ public class ShopSettings {
 
     public void setAddressLine2(String addressLine2) {
         this.addressLine2 = addressLine2;
+    }
+
+    public String getShopState() {
+        return shopState != null ? shopState : "";
+    }
+
+    public void setShopState(String shopState) {
+        this.shopState = shopState != null ? shopState.trim() : "";
     }
 
     public String getPhone() {

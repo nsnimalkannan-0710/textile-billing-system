@@ -26,12 +26,16 @@ public class Bill {
     private BigDecimal taxTotal = BigDecimal.ZERO;
     private BigDecimal cgstTotal = BigDecimal.ZERO;
     private BigDecimal sgstTotal = BigDecimal.ZERO;
+    private BigDecimal igstTotal = BigDecimal.ZERO;
     private BigDecimal roundOff = BigDecimal.ZERO;
     private BigDecimal grandTotal = BigDecimal.ZERO;
     private BigDecimal amountPaid = BigDecimal.ZERO;
     private BigDecimal changeDue = BigDecimal.ZERO;
     private boolean gstEnabled;
     private TaxPricingMode taxPricingMode = TaxPricingMode.EXCLUSIVE;
+    private String shopState;
+    private String placeOfSupply;
+    private boolean interState;
     private String invoicePdfPath;
     private String notes;
 
@@ -174,6 +178,14 @@ public class Bill {
         this.sgstTotal = sgstTotal;
     }
 
+    public BigDecimal getIgstTotal() {
+        return igstTotal != null ? igstTotal : BigDecimal.ZERO;
+    }
+
+    public void setIgstTotal(BigDecimal igstTotal) {
+        this.igstTotal = igstTotal;
+    }
+
     public BigDecimal getRoundOff() {
         return roundOff != null ? roundOff : BigDecimal.ZERO;
     }
@@ -220,6 +232,30 @@ public class Bill {
 
     public void setTaxPricingMode(TaxPricingMode taxPricingMode) {
         this.taxPricingMode = taxPricingMode;
+    }
+
+    public String getShopState() {
+        return shopState != null ? shopState : "";
+    }
+
+    public void setShopState(String shopState) {
+        this.shopState = shopState != null ? shopState.trim() : "";
+    }
+
+    public String getPlaceOfSupply() {
+        return placeOfSupply != null ? placeOfSupply : "";
+    }
+
+    public void setPlaceOfSupply(String placeOfSupply) {
+        this.placeOfSupply = placeOfSupply != null ? placeOfSupply.trim() : "";
+    }
+
+    public boolean isInterState() {
+        return interState;
+    }
+
+    public void setInterState(boolean interState) {
+        this.interState = interState;
     }
 
     public String getInvoicePdfPath() {
