@@ -70,6 +70,8 @@ public class SettingsPanel extends JPanel {
     private final JCheckBox roundTotalCheck = new JCheckBox("Round grand total to nearest whole unit");
     private final JTextField lowStockField = new JTextField(8);
     private final JCheckBox loginRequiredCheck = new JCheckBox("Require login when application launches");
+    private final JCheckBox cashierLockCheck = new JCheckBox("Restrict workers to Billing POS only (ask Admin password for other sections)");
+    private final JTextField autoLockField = new JTextField(6);
 
     private final JPasswordField currentPassField = new JPasswordField(16);
     private final JPasswordField newPassField = new JPasswordField(16);
@@ -151,10 +153,16 @@ public class SettingsPanel extends JPanel {
         tc.gridy = 4;
         tc.gridwidth = 2;
         taxForm.add(loginRequiredCheck, tc);
+        tc.gridy = 5;
+        taxForm.add(cashierLockCheck, tc);
+        tc.gridwidth = 1;
+        addRow(taxForm, tc, 6, "Auto-lock Admin after inactivity (mins, 0 = off)", autoLockField);
 
         JLabel gstNote = new JLabel("<html><i>Note: Always confirm applicable textile GST rates with your accountant/tax adviser before production use.</i></html>");
         gstNote.setForeground(Theme.TEXT_SECONDARY);
-        tc.gridy = 5;
+        tc.gridx = 0;
+        tc.gridy = 7;
+        tc.gridwidth = 2;
         taxForm.add(gstNote, tc);
 
         JPanel passPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 8));
@@ -254,6 +262,8 @@ public class SettingsPanel extends JPanel {
         roundTotalCheck.setSelected(s.isRoundGrandTotal());
         lowStockField.setText(String.valueOf(s.getDefaultLowStockThreshold()));
         loginRequiredCheck.setSelected(s.isLoginRequired());
+        cashierLockCheck.setSelected(s.isCashierLockEnabled());
+        autoLockField.setText(String.valueOf(s.getAutoLockMinutes()));
 
         autoBackupCheck.setSelected(s.isAutoBackupEnabled());
         backupIntervalField.setText(String.valueOf(s.getAutoBackupIntervalMinutes()));
@@ -298,6 +308,8 @@ public class SettingsPanel extends JPanel {
             s.setRoundGrandTotal(roundTotalCheck.isSelected());
             s.setDefaultLowStockThreshold(ValidationUtils.parseNonNegativeInt(lowStockField.getText(), "Low-stock threshold"));
             s.setLoginRequired(loginRequiredCheck.isSelected());
+            s.setCashierLockEnabled(cashierLockCheck.isSelected());
+            s.setAutoLockMinutes(ValidationUtils.parseNonNegativeInt(autoLockField.getText(), "Auto-lock minutes"));
 
             s.setAutoBackupEnabled(autoBackupCheck.isSelected());
             s.setAutoBackupIntervalMinutes(Math.max(5,

@@ -28,6 +28,8 @@ public class ShopSettings {
     private boolean autoBackupBeforeRiskyOps = true;
     private int maxAutoBackupsToKeep = 20;
     private boolean loginRequired = false;
+    private boolean cashierLockEnabled = true;
+    private int autoLockMinutes = 5;
     private String receiptFooter = "Thank you for shopping with us! Goods once sold will be exchanged within 7 days with original bill & tag.";
     private List<UserAccount> users = new ArrayList<>();
 
@@ -200,6 +202,22 @@ public class ShopSettings {
 
     public void setLoginRequired(boolean loginRequired) {
         this.loginRequired = loginRequired;
+    }
+
+    public boolean isCashierLockEnabled() {
+        return cashierLockEnabled;
+    }
+
+    public void setCashierLockEnabled(boolean cashierLockEnabled) {
+        this.cashierLockEnabled = cashierLockEnabled;
+    }
+
+    public int getAutoLockMinutes() {
+        return Math.max(0, autoLockMinutes);
+    }
+
+    public void setAutoLockMinutes(int autoLockMinutes) {
+        this.autoLockMinutes = Math.max(0, autoLockMinutes);
     }
 
     public String getReceiptFooter() {

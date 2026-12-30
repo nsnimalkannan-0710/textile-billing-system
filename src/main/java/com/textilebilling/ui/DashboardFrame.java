@@ -2,6 +2,7 @@ package com.textilebilling.ui;
 
 import com.textilebilling.service.AppContext;
 import com.textilebilling.util.ValidationUtils;
+import java.awt.AWTEvent;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.Color;
@@ -9,6 +10,8 @@ import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.GridLayout;
+import java.awt.Toolkit;
+import java.awt.event.AWTEventListener;
 import java.awt.event.ActionEvent;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
@@ -47,7 +50,11 @@ public class DashboardFrame extends JFrame {
 
     private final JLabel shopTitleLabel = new JLabel();
     private final JLabel headerShopLabel = new JLabel();
+    private final JLabel modeBadgeLabel = new JLabel();
+    private final JButton lockToggleBtn = Theme.secondaryButton("Admin Unlock");
     private final JLabel clockLabel = new JLabel();
+    private long lastActivityMillis = System.currentTimeMillis();
+    private final AWTEventListener activityListener;
 
     private final DashboardPanel dashboardPanel;
     private final BillingPanel billingPanel;
@@ -96,20 +103,36 @@ public class DashboardFrame extends JFrame {
         updateShopLabels();
         registerGlobalShortcuts();
 
-        clockTimer = new Timer(1000, e -> clockLabel.setText(ValidationUtils.DATE_TIME_FMT.format(LocalDateTime.now())));
+        clockTimer = new Timer(1000, e -> {
+            clockLabel.setText(ValidationUtils.DATE_TIME_FMT.format(LocalDateTime.now()));
+            checkAutoLock();
+        });
         clockTimer.start();
+
+        activityListener = event -> lastActivityMillis = System.currentTimeMillis();
+        Toolkit.getDefaultToolkit().addAWTEventListener(
+                activityListener,
+                AWTEvent.KEY_EVENT_MASK | AWTEvent.MOUSE_EVENT_MASK
+        );
 
         addWindowListener(new WindowAdapter() {
             @Override
             public void windowClosing(WindowEvent e) {
                 clockTimer.stop();
+                Toolkit.getDefaultToolkit().removeAWTEventListener(activityListener);
                 context.shutdown();
                 dispose();
                 System.exit(0);
             }
         });
 
-        showView(CARD_DASHBOARD);
+        // When worker billing-only lock is active, open straight to Billing POS
+        if (isCashierLocked()) {
+            showView(CARD_BILLING);
+        } else {
+            showView(CARD_DASHBOARD);
+        }
+        updateSecurityUi();
     }
 
     private JPanel buildSidebar() {
@@ -193,15 +216,18 @@ public class DashboardFrame extends JFrame {
         headerShopLabel.setFont(Theme.FONT_BOLD);
         headerShopLabel.setForeground(Theme.TEXT_SECONDARY);
 
-        JPanel right = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.RIGHT, 16, 0));
+        JPanel right = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.RIGHT, 12, 0));
         right.setOpaque(false);
-        JLabel userLbl = new JLabel("User: " + context.getAuthService().getCurrentDisplayName());
-        userLbl.setFont(Theme.FONT_BODY);
-        userLbl.setForeground(Theme.TEXT_SECONDARY);
+        modeBadgeLabel.setFont(new Font("Segoe UI", Font.BOLD, 11));
+        modeBadgeLabel.setOpaque(true);
+        modeBadgeLabel.setBorder(new EmptyBorder(4, 8, 4, 8));
+        lockToggleBtn.setBorder(new EmptyBorder(5, 10, 5, 10));
+        lockToggleBtn.addActionListener(e -> handleLockToggle());
         clockLabel.setFont(Theme.FONT_BOLD);
         clockLabel.setForeground(Theme.TEXT_PRIMARY);
         clockLabel.setText(ValidationUtils.DATE_TIME_FMT.format(LocalDateTime.now()));
-        right.add(userLbl);
+        right.add(modeBadgeLabel);
+        right.add(lockToggleBtn);
         right.add(clockLabel);
 
         bar.add(headerShopLabel, BorderLayout.WEST);
@@ -230,13 +256,119 @@ public class DashboardFrame extends JFrame {
         });
     }
 
-    public void showView(String cardKey) {
-        cardLayout.show(contentArea, cardKey);
-        for (Map.Entry<String, JButton> entry : navButtons.entrySet()) {
-            boolean active = entry.getKey().equals(cardKey);
-            entry.getValue().setBackground(active ? Theme.SIDEBAR_ACTIVE : Theme.SIDEBAR_BG);
-            entry.getValue().setForeground(active ? Color.WHITE : Theme.SIDEBAR_TEXT);
+    private boolean isCashierLocked() {
+        return context.getSettingsService().getSettings().isCashierLockEnabled()
+                && !context.getAuthService().isAdminUnlocked();
+    }
+
+    private void handleLockToggle() {
+        if (!context.getSettingsService().getSettings().isCashierLockEnabled()) {
+            return;
         }
+        if (context.getAuthService().isAdminUnlocked()) {
+            context.getAuthService().lockAdmin();
+            showView(CARD_BILLING);
+            updateSecurityUi();
+        } else {
+            if (promptAdminUnlock("Admin Mode")) {
+                lastActivityMillis = System.currentTimeMillis();
+                updateSecurityUi();
+            }
+        }
+    }
+
+    private boolean promptAdminUnlock(String sectionName) {
+        AdminPasswordDialog dlg = new AdminPasswordDialog(this, context, sectionName);
+        dlg.setVisible(true);
+        if (dlg.isUnlocked()) {
+            lastActivityMillis = System.currentTimeMillis();
+            updateSecurityUi();
+            return true;
+        }
+        return false;
+    }
+
+    private void checkAutoLock() {
+        var settings = context.getSettingsService().getSettings();
+        if (!settings.isCashierLockEnabled() || !context.getAuthService().isAdminUnlocked()) {
+            return;
+        }
+        int minutes = settings.getAutoLockMinutes();
+        if (minutes <= 0) {
+            return;
+        }
+        long elapsed = System.currentTimeMillis() - lastActivityMillis;
+        if (elapsed >= minutes * 60_000L) {
+            context.getAuthService().lockAdmin();
+            showView(CARD_BILLING);
+            updateSecurityUi();
+        }
+    }
+
+    private void updateSecurityUi() {
+        boolean lockEnabled = context.getSettingsService().getSettings().isCashierLockEnabled();
+        boolean locked = isCashierLocked();
+        if (!lockEnabled) {
+            modeBadgeLabel.setText("ADMIN: " + context.getAuthService().getCurrentDisplayName());
+            modeBadgeLabel.setBackground(new Color(241, 245, 249));
+            modeBadgeLabel.setForeground(Theme.TEXT_SECONDARY);
+            lockToggleBtn.setVisible(false);
+        } else if (locked) {
+            modeBadgeLabel.setText("BILLING ONLY (LOCKED)");
+            modeBadgeLabel.setBackground(Theme.WARNING_BG);
+            modeBadgeLabel.setForeground(Theme.WARNING_FG);
+            lockToggleBtn.setText("Unlock Admin");
+            lockToggleBtn.setVisible(true);
+        } else {
+            modeBadgeLabel.setText("ADMIN UNLOCKED");
+            modeBadgeLabel.setBackground(Theme.SUCCESS_BG);
+            modeBadgeLabel.setForeground(Theme.SUCCESS_FG);
+            lockToggleBtn.setText("Lock Admin");
+            lockToggleBtn.setVisible(true);
+        }
+        refreshNavStyles();
+    }
+
+    private String currentCardKey = CARD_BILLING;
+
+    private void refreshNavStyles() {
+        boolean locked = isCashierLocked();
+        for (Map.Entry<String, JButton> entry : navButtons.entrySet()) {
+            String key = entry.getKey();
+            boolean active = key.equals(currentCardKey);
+            boolean protectedView = !CARD_BILLING.equals(key);
+            JButton btn = entry.getValue();
+            btn.setBackground(active ? Theme.SIDEBAR_ACTIVE : Theme.SIDEBAR_BG);
+            if (active) {
+                btn.setForeground(Color.WHITE);
+            } else if (locked && protectedView) {
+                btn.setForeground(Theme.SIDEBAR_MUTED);
+            } else {
+                btn.setForeground(Theme.SIDEBAR_TEXT);
+            }
+        }
+    }
+
+    private static String viewTitle(String cardKey) {
+        return switch (cardKey) {
+            case CARD_DASHBOARD -> "Dashboard";
+            case CARD_PRODUCTS -> "Products & Variants";
+            case CARD_INVENTORY -> "Inventory & Stock";
+            case CARD_REPORTS -> "Sales & Reports";
+            case CARD_SETTINGS -> "Settings & Backup";
+            default -> "Billing POS";
+        };
+    }
+
+    public void showView(String cardKey) {
+        if (!CARD_BILLING.equals(cardKey) && isCashierLocked()) {
+            if (!promptAdminUnlock(viewTitle(cardKey))) {
+                return;
+            }
+        }
+        this.currentCardKey = cardKey;
+        cardLayout.show(contentArea, cardKey);
+        refreshNavStyles();
         switch (cardKey) {
             case CARD_DASHBOARD -> dashboardPanel.refreshData();
             case CARD_BILLING -> {
@@ -258,6 +390,7 @@ public class DashboardFrame extends JFrame {
         inventoryPanel.refreshData();
         reportsPanel.refreshData();
         billingPanel.refreshSettingsIndicators();
+        updateSecurityUi();
     }
 
     private void updateShopLabels() {

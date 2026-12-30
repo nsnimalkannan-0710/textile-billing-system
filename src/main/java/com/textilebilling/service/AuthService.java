@@ -12,11 +12,13 @@ import java.util.Optional;
 public class AuthService {
     private final SettingsService settingsService;
     private UserAccount currentUser;
+    private boolean adminUnlocked;
 
     public AuthService(SettingsService settingsService) {
         this.settingsService = settingsService;
         // Default session user when login prompt is disabled
         this.currentUser = findDefaultUser();
+        this.adminUnlocked = false;
     }
 
     public synchronized UserAccount getCurrentUser() {
@@ -38,6 +40,34 @@ public class AuthService {
         return user == null || user.getRole() == Role.ADMIN;
     }
 
+    public synchronized boolean isAdminUnlocked() {
+        return adminUnlocked;
+    }
+
+    public synchronized void lockAdmin() {
+        this.adminUnlocked = false;
+    }
+
+    /**
+     * Verifies an administrator password against active ADMIN accounts to unlock protected sections.
+     */
+    public synchronized boolean verifyAdminPassword(String rawPassword) {
+        if (rawPassword == null || rawPassword.isEmpty()) {
+            return false;
+        }
+        ShopSettings settings = settingsService.getSettings();
+        for (UserAccount user : settings.getUsers()) {
+            if (user.isActive()
+                    && user.getRole() == Role.ADMIN
+                    && ValidationUtils.verifyPassword(rawPassword, user.getPasswordHash(), user.getSalt())) {
+                this.currentUser = user;
+                this.adminUnlocked = true;
+                return true;
+            }
+        }
+        return false;
+    }
+
     public synchronized Optional<UserAccount> authenticate(String username, String rawPassword) {
         if (ValidationUtils.isBlank(username) || rawPassword == null) {
             return Optional.empty();
@@ -50,6 +80,7 @@ public class AuthService {
                     && user.getUsername().trim().toLowerCase().equals(target)
                     && ValidationUtils.verifyPassword(rawPassword, user.getPasswordHash(), user.getSalt())) {
                 this.currentUser = user;
+                this.adminUnlocked = (user.getRole() == Role.ADMIN);
                 return Optional.of(user);
             }
         }
