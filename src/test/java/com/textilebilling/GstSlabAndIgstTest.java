@@ -264,8 +264,9 @@ class GstSlabAndIgstTest {
         assertEquals(new BigDecimal("0.00"), inter.getItems().get(0).getCgstAmount());
         assertEquals(new BigDecimal("0.00"), inter.getItems().get(0).getSgstAmount());
 
-        // Thermal receipt text shows POS and IGST (not CGST/SGST)
+        // Thermal receipt text shows date & time, POS, and IGST (not CGST/SGST)
         String interReceipt = ctx.getInvoiceGenerator().buildThermalReceiptText(inter, s, 48);
+        assertTrue(interReceipt.contains(com.textilebilling.util.ValidationUtils.DATE_TIME_FMT.format(inter.getTimestamp())));
         assertTrue(interReceipt.contains("POS: Karnataka"));
         assertTrue(interReceipt.contains("IGST:"));
         assertFalse(interReceipt.contains("CGST:"));

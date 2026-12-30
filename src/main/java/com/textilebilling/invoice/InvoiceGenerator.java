@@ -380,8 +380,17 @@ public class InvoiceGenerator {
             lines.add(center("GSTIN: " + safe(settings.getGstin()), width));
         }
         lines.add(dRule);
-        lines.add(leftRight("Bill: " + safe(bill.getInvoiceNumber()),
-                bill.getTimestamp() != null ? bill.getTimestamp().toLocalDate().toString() : "", width));
+        String billLine = "Bill: " + safe(bill.getInvoiceNumber());
+        String dateTime = bill.getTimestamp() != null
+                ? ValidationUtils.DATE_TIME_FMT.format(bill.getTimestamp()) : "";
+        if (!dateTime.isEmpty() && billLine.length() + dateTime.length() + 1 <= width) {
+            lines.add(leftRight(billLine, dateTime, width));
+        } else {
+            lines.add(billLine);
+            if (!dateTime.isEmpty()) {
+                lines.add("Date: " + dateTime);
+            }
+        }
         if (!isBlank(bill.getCustomerName())) {
             lines.add("Cust: " + truncate(safe(bill.getCustomerName()), width - 6));
         }
