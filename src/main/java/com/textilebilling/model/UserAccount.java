@@ -11,6 +11,11 @@ public class UserAccount {
     private String salt;
     private Role role = Role.ADMIN;
     private boolean active = true;
+    private String securityQuestion;
+    private String recoveryAnswerHash;
+    private String recoveryAnswerSalt;
+    private String recoveryCodeHash;
+    private String recoveryCodeSalt;
 
     public UserAccount() {
     }
@@ -80,5 +85,45 @@ public class UserAccount {
 
     public void setActive(boolean active) {
         this.active = active;
+    }
+
+    public String getSecurityQuestion() {
+        return securityQuestion;
+    }
+
+    public void setSecurityQuestion(String securityQuestion) {
+        this.securityQuestion = securityQuestion;
+    }
+
+    public String getRecoveryAnswerHash() {
+        return recoveryAnswerHash;
+    }
+
+    public void setRecoveryAnswerHash(String recoveryAnswerHash) {
+        this.recoveryAnswerHash = recoveryAnswerHash;
+    }
+
+    public String getRecoveryAnswerSalt() {
+        return recoveryAnswerSalt;
+    }
+
+    public void setRecoveryAnswerSalt(String recoveryAnswerSalt) {
+        this.recoveryAnswerSalt = recoveryAnswerSalt;
+    }
+
+    public String getRecoveryCodeHash() {
+        return recoveryCodeHash;
+    }
+
+    public void setRecoveryCodeHash(String recoveryCodeHash) {
+        this.recoveryCodeHash = recoveryCodeHash;
+    }
+
+    public String getRecoveryCodeSalt() {
+        return recoveryCodeSalt;
+    }
+
+    public void setRecoveryCodeSalt(String recoveryCodeSalt) {
+        this.recoveryCodeSalt = recoveryCodeSalt;
     }
 }

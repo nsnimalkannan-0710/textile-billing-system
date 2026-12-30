@@ -73,8 +73,19 @@ public class SettingsPanel extends JPanel {
     private final JCheckBox cashierLockCheck = new JCheckBox("Restrict workers to Billing POS only (ask Admin password for other sections)");
     private final JTextField autoLockField = new JTextField(6);
 
-    private final JPasswordField currentPassField = new JPasswordField(16);
-    private final JPasswordField newPassField = new JPasswordField(16);
+    private final JPasswordField currentPassField = new JPasswordField(14);
+    private final JPasswordField newPassField = new JPasswordField(14);
+    private final JPasswordField confirmPassField = new JPasswordField(14);
+    private final JPasswordField recoveryAuthPassField = new JPasswordField(14);
+    private final JComboBox<String> securityQuestionBox = new JComboBox<>(new String[]{
+            "What is your mother's maiden name?",
+            "What was the name of your first shop?",
+            "What city were you born in?",
+            "What was your first school's name?",
+            "What is your favourite book?"
+    });
+    private final JTextField securityAnswerField = new JTextField(18);
+    private final JLabel recoveryStatusLabel = new JLabel(" ");
 
     private final JCheckBox autoBackupCheck = new JCheckBox("Enable automatic periodic backups");
     private final JTextField backupIntervalField = new JTextField(6);
@@ -165,19 +176,52 @@ public class SettingsPanel extends JPanel {
         tc.gridwidth = 2;
         taxForm.add(gstNote, tc);
 
-        JPanel passPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 8));
+        JPanel securityBoxes = new JPanel(new BorderLayout(0, 10));
+        securityBoxes.setOpaque(false);
+
+        JPanel passPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 8));
         passPanel.setOpaque(false);
         passPanel.setBorder(javax.swing.BorderFactory.createTitledBorder("Change Password (admin)"));
         passPanel.add(new JLabel("Current:"));
         passPanel.add(currentPassField);
         passPanel.add(new JLabel("New:"));
         passPanel.add(newPassField);
-        JButton chPassBtn = Theme.secondaryButton("Update Password");
+        passPanel.add(new JLabel("Confirm:"));
+        passPanel.add(confirmPassField);
+        JButton chPassBtn = Theme.secondaryButton("Change Password");
         chPassBtn.addActionListener(e -> changePassword());
         passPanel.add(chPassBtn);
 
+        JPanel recoveryPanel = new JPanel(new GridBagLayout());
+        recoveryPanel.setOpaque(false);
+        recoveryPanel.setBorder(javax.swing.BorderFactory.createTitledBorder("Forgot Password Recovery (Offline)"));
+        GridBagConstraints rc = new GridBagConstraints();
+        rc.insets = new Insets(4, 6, 4, 6);
+        rc.anchor = GridBagConstraints.WEST;
+        rc.fill = GridBagConstraints.HORIZONTAL;
+        securityQuestionBox.setEditable(true);
+        addRow(recoveryPanel, rc, 0, "Current Admin Password", recoveryAuthPassField);
+        addRow(recoveryPanel, rc, 1, "Security Question", securityQuestionBox);
+        addRow(recoveryPanel, rc, 2, "Secret Answer", securityAnswerField);
+        JPanel recBtns = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        recBtns.setOpaque(false);
+        JButton saveRecBtn = Theme.secondaryButton("Save Security Question");
+        JButton genCodeBtn = Theme.secondaryButton("Generate Recovery Code");
+        saveRecBtn.addActionListener(e -> saveSecurityQuestion());
+        genCodeBtn.addActionListener(e -> generateRecoveryCode());
+        recBtns.add(saveRecBtn);
+        recBtns.add(genCodeBtn);
+        rc.gridx = 0; rc.gridy = 3; rc.gridwidth = 2;
+        recoveryPanel.add(recBtns, rc);
+        recoveryStatusLabel.setForeground(Theme.TEXT_SECONDARY);
+        rc.gridy = 4;
+        recoveryPanel.add(recoveryStatusLabel, rc);
+
+        securityBoxes.add(passPanel, BorderLayout.NORTH);
+        securityBoxes.add(recoveryPanel, BorderLayout.CENTER);
+
         taxTab.add(taxForm, BorderLayout.NORTH);
-        taxTab.add(passPanel, BorderLayout.CENTER);
+        taxTab.add(securityBoxes, BorderLayout.CENTER);
 
         // Tab 3: Backup & Data Tools
         JPanel backupTab = Theme.card();
@@ -264,6 +308,7 @@ public class SettingsPanel extends JPanel {
         loginRequiredCheck.setSelected(s.isLoginRequired());
         cashierLockCheck.setSelected(s.isCashierLockEnabled());
         autoLockField.setText(String.valueOf(s.getAutoLockMinutes()));
+        refreshRecoveryStatus();
 
         autoBackupCheck.setSelected(s.isAutoBackupEnabled());
         backupIntervalField.setText(String.valueOf(s.getAutoBackupIntervalMinutes()));
@@ -331,15 +376,73 @@ public class SettingsPanel extends JPanel {
         try {
             String cur = new String(currentPassField.getPassword());
             String next = new String(newPassField.getPassword());
+            String confirm = new String(confirmPassField.getPassword());
+            if (!next.equals(confirm)) {
+                throw new IllegalArgumentException("New password and confirm password do not match.");
+            }
             String username = context.getAuthService().getCurrentUser() != null
                     ? context.getAuthService().getCurrentUser().getUsername() : "admin";
             context.getAuthService().changePassword(username, cur, next);
             currentPassField.setText("");
             newPassField.setText("");
+            confirmPassField.setText("");
             Theme.showInfo(this, "Password Updated", "Password changed successfully for user '" + username + "'.");
         } catch (RuntimeException ex) {
             Theme.showError(this, "Password Change Failed", ex.getMessage());
         }
+    }
+
+    private void saveSecurityQuestion() {
+        try {
+            String cur = new String(recoveryAuthPassField.getPassword());
+            Object qObj = securityQuestionBox.getEditor().getItem();
+            String question = qObj != null ? qObj.toString().trim() : "";
+            String answer = securityAnswerField.getText();
+            String username = context.getAuthService().getCurrentUser() != null
+                    ? context.getAuthService().getCurrentUser().getUsername() : "admin";
+            context.getAuthService().setSecurityRecovery(username, cur, question, answer);
+            recoveryAuthPassField.setText("");
+            securityAnswerField.setText("");
+            refreshRecoveryStatus();
+            Theme.showInfo(this, "Recovery Question Saved",
+                    "Security question & answer saved! You can now use 'Forgot Password?' if you ever forget your password.");
+        } catch (RuntimeException ex) {
+            Theme.showError(this, "Save Failed", ex.getMessage());
+        }
+    }
+
+    private void generateRecoveryCode() {
+        try {
+            String cur = new String(recoveryAuthPassField.getPassword());
+            String username = context.getAuthService().getCurrentUser() != null
+                    ? context.getAuthService().getCurrentUser().getUsername() : "admin";
+            String code = context.getAuthService().generateAndSaveRecoveryCode(username, cur);
+            recoveryAuthPassField.setText("");
+            refreshRecoveryStatus();
+            JTextField codeDisplay = new JTextField(code);
+            codeDisplay.setEditable(false);
+            codeDisplay.setFont(Theme.FONT_KPI);
+            javax.swing.JOptionPane.showMessageDialog(this,
+                    new Object[]{
+                            "Write down and store this recovery code safely (shown ONCE):",
+                            codeDisplay,
+                            "Use it via 'Forgot Password?' if you forget your admin password.\nGenerating a new code invalidates the previous one."
+                    },
+                    "One-Time Recovery Code",
+                    javax.swing.JOptionPane.INFORMATION_MESSAGE);
+        } catch (RuntimeException ex) {
+            Theme.showError(this, "Recovery Code Error", ex.getMessage());
+        }
+    }
+
+    private void refreshRecoveryStatus() {
+        boolean qSet = context.getAuthService().hasSecurityQuestionConfigured();
+        boolean cSet = context.getAuthService().hasRecoveryCodeConfigured();
+        if (qSet) {
+            securityQuestionBox.setSelectedItem(context.getAuthService().getAdminSecurityQuestion());
+        }
+        recoveryStatusLabel.setText("Status — Security Question: " + (qSet ? "Configured" : "Not set")
+                + "  |  Recovery Code: " + (cSet ? "Generated" : "Not set"));
     }
 
     private void createManualBackup() {

@@ -65,14 +65,24 @@ public class AdminPasswordDialog extends JDialog {
 
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         actions.setOpaque(false);
+        JButton forgotBtn = Theme.secondaryButton("Forgot Password?");
         JButton cancelBtn = Theme.secondaryButton("Cancel");
         JButton unlockBtn = Theme.primaryButton("Unlock");
+        forgotBtn.addActionListener(e -> {
+            ForgotPasswordDialog fp = new ForgotPasswordDialog(this, context);
+            fp.setVisible(true);
+            if (fp.isPasswordReset()) {
+                unlocked = true;
+                dispose();
+            }
+        });
         cancelBtn.addActionListener(e -> {
             unlocked = false;
             dispose();
         });
         unlockBtn.addActionListener(e -> attemptUnlock(context));
         getRootPane().setDefaultButton(unlockBtn);
+        actions.add(forgotBtn);
         actions.add(cancelBtn);
         actions.add(unlockBtn);
 

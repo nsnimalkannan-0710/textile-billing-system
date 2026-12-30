@@ -81,14 +81,24 @@ public class LoginDialog extends JDialog {
 
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         actions.setOpaque(false);
+        JButton forgotBtn = Theme.secondaryButton("Forgot Password?");
         JButton exitBtn = Theme.secondaryButton("Exit");
         JButton loginBtn = Theme.primaryButton("Sign In");
+        forgotBtn.addActionListener(e -> {
+            ForgotPasswordDialog fp = new ForgotPasswordDialog(this, context);
+            fp.setVisible(true);
+            if (fp.isPasswordReset()) {
+                authenticated = true;
+                dispose();
+            }
+        });
         exitBtn.addActionListener(e -> {
             authenticated = false;
             dispose();
         });
         loginBtn.addActionListener(e -> doLogin(context));
         getRootPane().setDefaultButton(loginBtn);
+        actions.add(forgotBtn);
         actions.add(exitBtn);
         actions.add(loginBtn);
 
