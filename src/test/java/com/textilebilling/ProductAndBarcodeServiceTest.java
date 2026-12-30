@@ -150,4 +150,40 @@ class ProductAndBarcodeServiceTest {
         negative.setDiscountPercent(new BigDecimal("-5.00"));
         assertThrows(IllegalArgumentException.class, () -> reloaded.getProductService().addVariant(negative));
     }
+
+    @Test
+    void barcodeLabelUsesTwoLinesAboveBarcodeAndCodeBelow() throws Exception {
+        AppContext ctx = new AppContext(new AppPaths(tempDir));
+        var settings = ctx.getSettingsService().getSettings();
+        settings.setShopName("Sri");
+        ctx.getSettingsService().save(settings);
+
+        Product p = new Product();
+        p.setName("shirt");
+        p.setCategory("Shirt");
+        p = ctx.getProductService().addProduct(p);
+
+        ProductVariant v = new ProductVariant();
+        v.setProductId(p.getProductId());
+        v.setSize("M");
+        v.setColour("White");
+        v.setBarcode("10001");
+        v.setSellingPrice(new BigDecimal("500.00"));
+        v.setQuantityOnHand(5);
+        v = ctx.getProductService().addVariant(v);
+
+        var cat = ctx.getProductService().getCatalogItemByVariantId(v.getVariantId()).orElseThrow();
+        Path pdfOut = tempDir.resolve("barcodes").resolve("label_10001.pdf");
+        ctx.getInvoiceGenerator().generateBarcodeLabelSheet(
+                java.util.Collections.singletonList(cat), 1, settings, ctx.getBarcodeService(), pdfOut);
+
+        try (org.apache.pdfbox.pdmodel.PDDocument doc = org.apache.pdfbox.Loader.loadPDF(pdfOut.toFile())) {
+            String text = new org.apache.pdfbox.text.PDFTextStripper().getText(doc);
+            String[] lines = text.trim().split("\\R");
+            assertEquals(3, lines.length, "Expected shop name, product+size+price, and barcode text lines: " + text);
+            assertEquals("Sri", lines[0].trim());
+            assertEquals("shirt | M | Rs. 500.00", lines[1].trim());
+            assertEquals("10001", lines[2].trim());
+        }
+    }
 }

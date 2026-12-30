@@ -490,20 +490,28 @@ public class InvoiceGenerator {
                                 cs.stroke();
 
                                 cs.setNonStrokingColor(0.1f, 0.1f, 0.1f);
-                                drawCenteredText(cs, FONT_BOLD, 7f, x + cellW / 2f, y + cellH - 11f,
-                                        truncate(safe(settings.getShopName()), 26));
-                                String label = truncate(safe(item.getProduct().getName()), 28);
-                                drawCenteredText(cs, FONT_REGULAR, 7f, x + cellW / 2f, y + cellH - 21f, label);
+                                drawCenteredText(cs, FONT_BOLD, 7.5f, x + cellW / 2f, y + cellH - 13f,
+                                        truncate(safe(settings.getShopName()), 28));
 
-                                String meta = joinNonBlank(" | ",
-                                        item.getVariantDescription(),
-                                        cur + " " + ValidationUtils.formatPlainMoney(item.getVariant().getSellingPrice()));
-                                drawCenteredText(cs, FONT_BOLD, 7f, x + cellW / 2f, y + cellH - 30f, truncate(meta, 28));
+                                String sizeText = safe(item.getVariant().getSize());
+                                String priceText = cur + " " + ValidationUtils.formatPlainMoney(item.getVariant().getSellingPrice());
+                                String suffix = joinNonBlank(" | ", sizeText, priceText);
+                                int maxTotalChars = 36;
+                                int maxNameChars = Math.max(8, maxTotalChars - suffix.length() - 3);
+                                String detailsLine = joinNonBlank(" | ",
+                                        truncate(safe(item.getProduct().getName()), maxNameChars),
+                                        suffix);
+                                float detailsFontSize = 6.8f;
+                                float detailsWidth = FONT_REGULAR.getStringWidth(pdfSafeText(detailsLine)) / 1000f * detailsFontSize;
+                                if (detailsWidth > cellW - 10f && detailsWidth > 0) {
+                                    detailsFontSize = Math.max(5.2f, detailsFontSize * (cellW - 10f) / detailsWidth);
+                                }
+                                drawCenteredText(cs, FONT_REGULAR, detailsFontSize, x + cellW / 2f, y + cellH - 24f, detailsLine);
 
                                 BufferedImage img = barcodeService.generateBarcodeImage(
                                         item.getVariant().getBarcode(), 280, 64);
                                 PDImageXObject pdImage = LosslessFactory.createFromImage(doc, img);
-                                cs.drawImage(pdImage, x + 12f, y + 14f, cellW - 24f, 32f);
+                                cs.drawImage(pdImage, x + 12f, y + 15f, cellW - 24f, 38f);
 
                                 drawCenteredText(cs, FONT_MONO, 7f, x + cellW / 2f, y + 5f,
                                         safe(item.getVariant().getBarcode()));
