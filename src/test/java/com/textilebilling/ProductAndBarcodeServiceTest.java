@@ -104,4 +104,50 @@ class ProductAndBarcodeServiceTest {
         ctx.getProductService().setVariantActive(vid, false);
         assertEquals(Status.INACTIVE, ctx.getBarcodeService().lookupForBilling("8905555000012", 0).getStatus());
     }
+
+    @Test
+    void variantDiscountPercentCalculatesAfterDiscountPriceAndValidatesRange() {
+        AppContext ctx = new AppContext(new AppPaths(tempDir));
+        Product p = new Product();
+        p.setName("Cotton Kurti");
+        p.setCategory("Kurti");
+        p = ctx.getProductService().addProduct(p);
+
+        ProductVariant v = new ProductVariant();
+        v.setProductId(p.getProductId());
+        v.setBarcode("8904444000013");
+        v.setPurchasePrice(new BigDecimal("500.00"));
+        v.setSellingPrice(new BigDecimal("1000.00"));
+        v.setDiscountPercent(new BigDecimal("15.00"));
+        v.setQuantityOnHand(4);
+        v = ctx.getProductService().addVariant(v);
+
+        assertEquals(new BigDecimal("850.00"), v.getPriceAfterDiscount());
+
+        // Persists across reload
+        AppContext reloaded = new AppContext(new AppPaths(tempDir));
+        ProductVariant loaded = reloaded.getProductService().getVariantById(v.getVariantId()).orElseThrow();
+        assertEquals(0, new BigDecimal("15.00").compareTo(loaded.getDiscountPercent()));
+        assertEquals(new BigDecimal("850.00"), loaded.getPriceAfterDiscount());
+
+        // Updates discount cleanly
+        loaded.setDiscountPercent(new BigDecimal("25.50"));
+        ProductVariant updated = reloaded.getProductService().updateVariant(loaded);
+        assertEquals(new BigDecimal("745.00"), updated.getPriceAfterDiscount());
+
+        // Rejects discount > 100% or < 0%
+        ProductVariant tooHigh = new ProductVariant();
+        tooHigh.setProductId(p.getProductId());
+        tooHigh.setBarcode("8904444000020");
+        tooHigh.setSellingPrice(new BigDecimal("1000.00"));
+        tooHigh.setDiscountPercent(new BigDecimal("101.00"));
+        assertThrows(IllegalArgumentException.class, () -> reloaded.getProductService().addVariant(tooHigh));
+
+        ProductVariant negative = new ProductVariant();
+        negative.setProductId(p.getProductId());
+        negative.setBarcode("8904444000037");
+        negative.setSellingPrice(new BigDecimal("1000.00"));
+        negative.setDiscountPercent(new BigDecimal("-5.00"));
+        assertThrows(IllegalArgumentException.class, () -> reloaded.getProductService().addVariant(negative));
+    }
 }

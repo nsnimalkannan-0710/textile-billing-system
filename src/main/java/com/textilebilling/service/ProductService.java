@@ -265,6 +265,7 @@ public class ProductService {
         existing.setBarcode(ValidationUtils.normalizeBarcode(updated.getBarcode()));
         existing.setPurchasePrice(updated.getPurchasePrice());
         existing.setSellingPrice(updated.getSellingPrice());
+        existing.setDiscountPercent(updated.getDiscountPercent());
         existing.setGstRateOverride(updated.getGstRateOverride());
         existing.setLowStockThreshold(Math.max(0, updated.getLowStockThreshold()));
         existing.setActive(updated.isActive());
@@ -387,8 +388,9 @@ public class ProductService {
             throw new IllegalArgumentException("Selling price must be greater than zero.");
         }
         if (variant.getPurchasePrice().compareTo(BigDecimal.ZERO) < 0) {
-            throw new IllegalArgumentException("Purchase price cannot be negative.");
+            throw new IllegalArgumentException("Cost price cannot be negative.");
         }
+        validateRate(variant.getDiscountPercent(), "Discount %");
         if (variant.getGstRateOverride() != null) {
             validateRate(variant.getGstRateOverride(), "Variant GST rate");
         }

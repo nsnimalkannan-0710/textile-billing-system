@@ -1,6 +1,8 @@
 package com.textilebilling.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDateTime;
 
 /**
@@ -14,6 +16,7 @@ public class ProductVariant {
     private String barcode;
     private BigDecimal purchasePrice = BigDecimal.ZERO;
     private BigDecimal sellingPrice = BigDecimal.ZERO;
+    private BigDecimal discountPercent = BigDecimal.ZERO;
     /** Optional GST override; when null the parent product's defaultGstRate applies. */
     private BigDecimal gstRateOverride;
     private int quantityOnHand;
@@ -78,6 +81,30 @@ public class ProductVariant {
 
     public void setSellingPrice(BigDecimal sellingPrice) {
         this.sellingPrice = sellingPrice;
+    }
+
+    public BigDecimal getDiscountPercent() {
+        return discountPercent != null ? discountPercent : BigDecimal.ZERO;
+    }
+
+    public void setDiscountPercent(BigDecimal discountPercent) {
+        this.discountPercent = discountPercent != null ? discountPercent : BigDecimal.ZERO;
+    }
+
+    @JsonIgnore
+    public BigDecimal getPriceAfterDiscount() {
+        BigDecimal price = getSellingPrice();
+        BigDecimal pct = getDiscountPercent();
+        if (pct.compareTo(BigDecimal.ZERO) <= 0) {
+            return price.setScale(2, RoundingMode.HALF_UP);
+        }
+        BigDecimal discount = price.multiply(pct)
+                .divide(new BigDecimal("100"), 6, RoundingMode.HALF_UP);
+        BigDecimal net = price.subtract(discount);
+        if (net.compareTo(BigDecimal.ZERO) < 0) {
+            net = BigDecimal.ZERO;
+        }
+        return net.setScale(2, RoundingMode.HALF_UP);
     }
 
     public BigDecimal getGstRateOverride() {

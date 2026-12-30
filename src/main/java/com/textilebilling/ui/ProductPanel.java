@@ -94,7 +94,7 @@ public class ProductPanel extends JPanel {
         showInactiveCheck.addActionListener(e -> refreshTable());
 
         String[] cols = {"Product", "Category", "Brand", "Size / Colour", "Barcode",
-                "Cost", "Price", "GST %", "Stock", "Status"};
+                "Cost Price", "Selling Price", "Disc %", "After Disc", "GST %", "Stock", "Status"};
         model = new DefaultTableModel(cols, 0) {
             @Override
             public boolean isCellEditable(int row, int col) {
@@ -106,8 +106,10 @@ public class ProductPanel extends JPanel {
         table.getColumnModel().getColumn(5).setCellRenderer(Theme.rightAlignedRenderer());
         table.getColumnModel().getColumn(6).setCellRenderer(Theme.rightAlignedRenderer());
         table.getColumnModel().getColumn(7).setCellRenderer(Theme.rightAlignedRenderer());
-        table.getColumnModel().getColumn(8).setCellRenderer(Theme.centerAlignedRenderer());
-        table.getColumnModel().getColumn(9).setCellRenderer(Theme.centerAlignedRenderer());
+        table.getColumnModel().getColumn(8).setCellRenderer(Theme.rightAlignedRenderer());
+        table.getColumnModel().getColumn(9).setCellRenderer(Theme.rightAlignedRenderer());
+        table.getColumnModel().getColumn(10).setCellRenderer(Theme.centerAlignedRenderer());
+        table.getColumnModel().getColumn(11).setCellRenderer(Theme.centerAlignedRenderer());
 
         // Bottom actions
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
@@ -163,8 +165,10 @@ public class ProductPanel extends JPanel {
                     item.getProduct().getBrand(),
                     item.getVariantDescription(),
                     item.getVariant().getBarcode(),
-                    ValidationUtils.formatPlainMoney(item.getVariant().getPurchasePrice()),
+                    ValidationUtils.formatMoney(item.getVariant().getPurchasePrice(), cur),
                     ValidationUtils.formatMoney(item.getVariant().getSellingPrice(), cur),
+                    ValidationUtils.formatPlainMoney(item.getVariant().getDiscountPercent()) + "%",
+                    ValidationUtils.formatMoney(item.getVariant().getPriceAfterDiscount(), cur),
                     ValidationUtils.formatPlainMoney(item.getEffectiveGstRate()) + "%",
                     item.getVariant().getQuantityOnHand(),
                     item.isEffectivelyActive() ? "Active" : "Inactive"

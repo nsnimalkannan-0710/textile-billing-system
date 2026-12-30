@@ -455,7 +455,7 @@ public class BillingPanel extends JPanel {
         line.setColour(item.getVariant().getColour());
         line.setUnitPrice(item.getVariant().getSellingPrice());
         line.setQuantity(1);
-        line.setDiscountPercent(BigDecimal.ZERO);
+        line.setDiscountPercent(item.getVariant().getDiscountPercent());
         line.setGstRate(item.getEffectiveGstRate());
         cartItems.add(line);
         recalculateAndRender();

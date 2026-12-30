@@ -18,6 +18,8 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTextField;
 import javax.swing.border.EmptyBorder;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
 
 /**
  * Modal form for adding or editing a size/colour/barcode variant of an existing product.
@@ -33,6 +35,8 @@ public class VariantDialog extends JDialog {
     private final JTextField barcodeField = new JTextField(18);
     private final JTextField purchaseField = new JTextField("0.00", 10);
     private final JTextField sellingField = new JTextField("0.00", 10);
+    private final JTextField discountField = new JTextField("0.00", 10);
+    private final JLabel afterDiscountLabel = new JLabel("0.00");
     private final JTextField gstOverrideField = new JTextField("", 10);
     private final JTextField stockField = new JTextField("0", 10);
     private final JTextField thresholdField = new JTextField("5", 10);
@@ -69,31 +73,56 @@ public class VariantDialog extends JDialog {
         bcRow.add(genBtn, BorderLayout.EAST);
         addRow(form, gc, 3, "Barcode *", bcRow);
 
-        addRow(form, gc, 4, "Purchase Price", purchaseField);
+        addRow(form, gc, 4, "Cost Price", purchaseField);
         addRow(form, gc, 5, "Selling Price *", sellingField);
-        addRow(form, gc, 6, "GST Override % (blank = product)", gstOverrideField);
+        addRow(form, gc, 6, "Discount (%)", discountField);
+        afterDiscountLabel.setFont(Theme.FONT_BOLD);
+        afterDiscountLabel.setForeground(Theme.PRIMARY);
+        addRow(form, gc, 7, "Price After Discount", afterDiscountLabel);
+        addRow(form, gc, 8, "GST Override % (blank = product)", gstOverrideField);
 
         if (existing == null) {
             barcodeField.setText(context.getProductService().generateUniqueBarcode());
             thresholdField.setText(String.valueOf(context.getSettingsService().getSettings().getDefaultLowStockThreshold()));
-            addRow(form, gc, 7, "Opening Stock", stockField);
+            addRow(form, gc, 9, "Opening Stock", stockField);
         } else {
             sizeField.setText(existing.getSize());
             colourField.setText(existing.getColour());
             barcodeField.setText(existing.getBarcode());
             purchaseField.setText(ValidationUtils.formatPlainMoney(existing.getPurchasePrice()));
             sellingField.setText(ValidationUtils.formatPlainMoney(existing.getSellingPrice()));
+            discountField.setText(ValidationUtils.formatPlainMoney(existing.getDiscountPercent()));
             if (existing.getGstRateOverride() != null) {
                 gstOverrideField.setText(ValidationUtils.formatPlainMoney(existing.getGstRateOverride()));
             }
             thresholdField.setText(String.valueOf(existing.getLowStockThreshold()));
             activeCheck.setSelected(existing.isActive());
-            addRow(form, gc, 7, "Current Stock", new JLabel(existing.getQuantityOnHand() + " (use Inventory to adjust)"));
+            addRow(form, gc, 9, "Current Stock", new JLabel(existing.getQuantityOnHand() + " (use Inventory to adjust)"));
         }
-        addRow(form, gc, 8, "Low Stock Alert At", thresholdField);
+        addRow(form, gc, 10, "Low Stock Alert At", thresholdField);
         gc.gridx = 1;
-        gc.gridy = 9;
+        gc.gridy = 11;
         form.add(activeCheck, gc);
+
+        DocumentListener priceListener = new DocumentListener() {
+            @Override
+            public void insertUpdate(DocumentEvent e) {
+                updateAfterDiscountPreview();
+            }
+
+            @Override
+            public void removeUpdate(DocumentEvent e) {
+                updateAfterDiscountPreview();
+            }
+
+            @Override
+            public void changedUpdate(DocumentEvent e) {
+                updateAfterDiscountPreview();
+            }
+        };
+        sellingField.getDocument().addDocumentListener(priceListener);
+        discountField.getDocument().addDocumentListener(priceListener);
+        updateAfterDiscountPreview();
 
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         actions.setOpaque(false);
@@ -115,8 +144,9 @@ public class VariantDialog extends JDialog {
 
     private void save() {
         try {
-            BigDecimal purchase = ValidationUtils.parseNonNegativeDecimal(purchaseField.getText(), "Purchase price");
+            BigDecimal purchase = ValidationUtils.parseNonNegativeDecimal(purchaseField.getText(), "Cost price");
             BigDecimal selling = ValidationUtils.parseNonNegativeDecimal(sellingField.getText(), "Selling price");
+            BigDecimal discountPct = ValidationUtils.parsePercentage(discountField.getText(), "Discount %");
             BigDecimal gstOverride = ValidationUtils.isBlank(gstOverrideField.getText())
                     ? null : ValidationUtils.parsePercentage(gstOverrideField.getText(), "GST override");
             int threshold = ValidationUtils.parseNonNegativeInt(thresholdField.getText(), "Low stock threshold");
@@ -130,6 +160,7 @@ public class VariantDialog extends JDialog {
                 v.setBarcode(barcodeField.getText());
                 v.setPurchasePrice(purchase);
                 v.setSellingPrice(selling);
+                v.setDiscountPercent(discountPct);
                 v.setGstRateOverride(gstOverride);
                 v.setQuantityOnHand(opening);
                 v.setLowStockThreshold(threshold);
@@ -145,6 +176,7 @@ public class VariantDialog extends JDialog {
                 existing.setBarcode(barcodeField.getText());
                 existing.setPurchasePrice(purchase);
                 existing.setSellingPrice(selling);
+                existing.setDiscountPercent(discountPct);
                 existing.setGstRateOverride(gstOverride);
                 existing.setLowStockThreshold(threshold);
                 existing.setActive(activeCheck.isSelected());
@@ -154,6 +186,20 @@ public class VariantDialog extends JDialog {
             dispose();
         } catch (RuntimeException ex) {
             Theme.showError(this, "Validation Error", ex.getMessage());
+        }
+    }
+
+    private void updateAfterDiscountPreview() {
+        String cur = context.getSettingsService().getSettings().getCurrencySymbol();
+        try {
+            BigDecimal selling = ValidationUtils.parseNonNegativeDecimal(sellingField.getText(), "Selling price");
+            BigDecimal disc = ValidationUtils.parsePercentage(discountField.getText(), "Discount %");
+            ProductVariant temp = new ProductVariant();
+            temp.setSellingPrice(selling);
+            temp.setDiscountPercent(disc);
+            afterDiscountLabel.setText(ValidationUtils.formatMoney(temp.getPriceAfterDiscount(), cur));
+        } catch (IllegalArgumentException ex) {
+            afterDiscountLabel.setText("-");
         }
     }
 
