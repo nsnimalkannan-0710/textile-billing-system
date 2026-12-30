@@ -205,7 +205,7 @@ public class BillingPanel extends JPanel {
 
         // Right: Checkout summary panel
         JPanel rightCard = buildCheckoutPanel();
-        rightCard.setPreferredSize(new Dimension(340, 0));
+        rightCard.setPreferredSize(new Dimension(356, 0));
 
         add(cartCard, BorderLayout.CENTER);
         add(rightCard, BorderLayout.EAST);
@@ -217,7 +217,7 @@ public class BillingPanel extends JPanel {
 
     private JPanel buildCheckoutPanel() {
         JPanel card = Theme.card();
-        card.setLayout(new BorderLayout(0, 10));
+        card.setLayout(new BorderLayout(0, 8));
 
         JPanel top = new JPanel(new BorderLayout());
         top.setOpaque(false);
@@ -231,7 +231,7 @@ public class BillingPanel extends JPanel {
         JPanel fields = new JPanel(new GridBagLayout());
         fields.setOpaque(false);
         GridBagConstraints gc = new GridBagConstraints();
-        gc.insets = new Insets(3, 2, 3, 2);
+        gc.insets = new Insets(2, 2, 2, 2);
         gc.fill = GridBagConstraints.HORIZONTAL;
         gc.anchor = GridBagConstraints.WEST;
 
@@ -274,29 +274,29 @@ public class BillingPanel extends JPanel {
             posTf.getDocument().addDocumentListener(recalcListener);
         }
 
-        // Summary rows
-        JPanel totals = new JPanel(new GridLayout(0, 2, 4, 4));
+        // Summary rows (GridBagLayout preserves full natural row height on all screen sizes)
+        JPanel totals = new JPanel(new GridBagLayout());
         totals.setOpaque(false);
         totals.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createMatteBorder(1, 0, 1, 0, Theme.BORDER),
-                new EmptyBorder(8, 2, 8, 2)
+                new EmptyBorder(6, 2, 6, 2)
         ));
-        addTotalPair(totals, "Subtotal", subtotalVal);
-        addTotalPair(totals, "Line Discounts", lineDiscVal);
-        addTotalPair(totals, "Bill Discount", billDiscVal);
-        addTotalPair(totals, "Taxable Amount", taxableVal);
-        addTotalPair(totals, "CGST", cgstVal);
-        addTotalPair(totals, "SGST", sgstVal);
-        addTotalPair(totals, "IGST", igstVal);
-        addTotalPair(totals, "Round Off", roundOffVal);
+        addTotalRow(totals, 0, "Subtotal", subtotalVal);
+        addTotalRow(totals, 1, "Line Discounts", lineDiscVal);
+        addTotalRow(totals, 2, "Bill Discount", billDiscVal);
+        addTotalRow(totals, 3, "Taxable Amount", taxableVal);
+        addTotalRow(totals, 4, "CGST", cgstVal);
+        addTotalRow(totals, 5, "SGST", sgstVal);
+        addTotalRow(totals, 6, "IGST", igstVal);
+        addTotalRow(totals, 7, "Round Off", roundOffVal);
 
         JPanel grandBox = new JPanel(new BorderLayout());
         grandBox.setBackground(Theme.SIDEBAR_BG);
-        grandBox.setBorder(new EmptyBorder(10, 12, 10, 12));
+        grandBox.setBorder(new EmptyBorder(8, 12, 8, 12));
         JLabel gLbl = new JLabel("GRAND TOTAL");
         gLbl.setFont(new Font("Segoe UI", Font.BOLD, 12));
         gLbl.setForeground(Theme.SIDEBAR_TEXT);
-        grandTotalVal.setFont(new Font("Segoe UI", Font.BOLD, 22));
+        grandTotalVal.setFont(new Font("Segoe UI", Font.BOLD, 20));
         grandTotalVal.setForeground(Color.WHITE);
         grandBox.add(gLbl, BorderLayout.WEST);
         grandBox.add(grandTotalVal, BorderLayout.EAST);
@@ -308,21 +308,35 @@ public class BillingPanel extends JPanel {
         changeDueVal.setForeground(Theme.PRIMARY);
         changeRow.add(changeDueVal, BorderLayout.EAST);
 
-        JPanel center = new JPanel(new BorderLayout(0, 10));
-        center.setOpaque(false);
-        center.add(fields, BorderLayout.NORTH);
-        center.add(totals, BorderLayout.CENTER);
+        JPanel scrollableContent = new JPanel(new BorderLayout(0, 8));
+        scrollableContent.setBackground(Theme.CARD_BG);
+        scrollableContent.add(fields, BorderLayout.NORTH);
+        scrollableContent.add(totals, BorderLayout.CENTER);
+
+        JPanel scrollWrap = new JPanel(new BorderLayout());
+        scrollWrap.setBackground(Theme.CARD_BG);
+        scrollWrap.add(scrollableContent, BorderLayout.NORTH);
+
+        JScrollPane centerScroll = new JScrollPane(scrollWrap,
+                JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
+                JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        centerScroll.setBorder(BorderFactory.createEmptyBorder());
+        centerScroll.getVerticalScrollBar().setUnitIncrement(16);
+        centerScroll.getViewport().setBackground(Theme.CARD_BG);
 
         JPanel bottomSummary = new JPanel(new BorderLayout(0, 6));
         bottomSummary.setOpaque(false);
         bottomSummary.add(grandBox, BorderLayout.NORTH);
         bottomSummary.add(changeRow, BorderLayout.CENTER);
 
-        JPanel btnGrid = new JPanel(new GridLayout(3, 1, 0, 6));
+        JPanel btnGrid = new JPanel(new GridLayout(3, 1, 0, 5));
         btnGrid.setOpaque(false);
         JButton completePrintBtn = Theme.primaryButton("Complete & Preview/Print (F9)");
         JButton completeOnlyBtn = Theme.secondaryButton("Complete & Save Bill (F10)");
         JButton cancelBtn = Theme.dangerButton("Clear / Cancel Bill");
+        completePrintBtn.setBorder(new EmptyBorder(6, 12, 6, 12));
+        completeOnlyBtn.setBorder(new EmptyBorder(6, 12, 6, 12));
+        cancelBtn.setBorder(new EmptyBorder(6, 12, 6, 12));
 
         completePrintBtn.addActionListener(e -> completeSale(true));
         completeOnlyBtn.addActionListener(e -> completeSale(false));
@@ -334,7 +348,7 @@ public class BillingPanel extends JPanel {
         bottomSummary.add(btnGrid, BorderLayout.SOUTH);
 
         card.add(top, BorderLayout.NORTH);
-        card.add(center, BorderLayout.CENTER);
+        card.add(centerScroll, BorderLayout.CENTER);
         card.add(bottomSummary, BorderLayout.SOUTH);
         return card;
     }
@@ -821,14 +835,28 @@ public class BillingPanel extends JPanel {
         panel.add(comp, gc);
     }
 
-    private static void addTotalPair(JPanel panel, String label, JLabel value) {
+    private static void addTotalRow(JPanel panel, int row, String label, JLabel value) {
+        GridBagConstraints lc = new GridBagConstraints();
+        lc.gridx = 0;
+        lc.gridy = row;
+        lc.weightx = 1.0;
+        lc.fill = GridBagConstraints.HORIZONTAL;
+        lc.anchor = GridBagConstraints.WEST;
+        lc.insets = new Insets(2, 0, 2, 6);
         JLabel l = new JLabel(label);
         l.setFont(new Font("Segoe UI", Font.PLAIN, 12));
         l.setForeground(Theme.TEXT_SECONDARY);
+        panel.add(l, lc);
+
+        GridBagConstraints vc = new GridBagConstraints();
+        vc.gridx = 1;
+        vc.gridy = row;
+        vc.weightx = 0.0;
+        vc.anchor = GridBagConstraints.EAST;
+        vc.insets = new Insets(2, 6, 2, 0);
         value.setHorizontalAlignment(JLabel.RIGHT);
         value.setFont(Theme.FONT_BOLD);
         value.setForeground(Theme.TEXT_PRIMARY);
-        panel.add(l);
-        panel.add(value);
+        panel.add(value, vc);
     }
 }
