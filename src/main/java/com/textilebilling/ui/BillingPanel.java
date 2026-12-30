@@ -236,6 +236,7 @@ public class BillingPanel extends JPanel {
         gc.anchor = GridBagConstraints.WEST;
 
         placeOfSupplyBox.setEditable(true);
+        placeOfSupplyBox.setPrototypeDisplayValue("Tamil Nadu — State");
         addFormRow(fields, gc, 0, "Customer Name", customerNameField);
         addFormRow(fields, gc, 1, "Phone", customerPhoneField);
         addFormRow(fields, gc, 2, "Place of Supply", placeOfSupplyBox);
@@ -310,10 +311,12 @@ public class BillingPanel extends JPanel {
 
         JPanel scrollableContent = new JPanel(new BorderLayout(0, 8));
         scrollableContent.setBackground(Theme.CARD_BG);
+        scrollableContent.setBorder(new EmptyBorder(0, 0, 0, 8));
         scrollableContent.add(fields, BorderLayout.NORTH);
         scrollableContent.add(totals, BorderLayout.CENTER);
 
-        JPanel scrollWrap = new JPanel(new BorderLayout());
+        ScrollWidthPanel scrollWrap = new ScrollWidthPanel();
+        scrollWrap.setLayout(new BorderLayout());
         scrollWrap.setBackground(Theme.CARD_BG);
         scrollWrap.add(scrollableContent, BorderLayout.NORTH);
 
@@ -858,5 +861,33 @@ public class BillingPanel extends JPanel {
         value.setFont(Theme.FONT_BOLD);
         value.setForeground(Theme.TEXT_PRIMARY);
         panel.add(value, vc);
+    }
+
+    /** Tracks scroll viewport width so right-aligned totals never overflow horizontally. */
+    private static class ScrollWidthPanel extends JPanel implements javax.swing.Scrollable {
+        @Override
+        public Dimension getPreferredScrollableViewportSize() {
+            return getPreferredSize();
+        }
+
+        @Override
+        public int getScrollableUnitIncrement(java.awt.Rectangle visibleRect, int orientation, int direction) {
+            return 16;
+        }
+
+        @Override
+        public int getScrollableBlockIncrement(java.awt.Rectangle visibleRect, int orientation, int direction) {
+            return Math.max(32, visibleRect.height - 16);
+        }
+
+        @Override
+        public boolean getScrollableTracksViewportWidth() {
+            return true;
+        }
+
+        @Override
+        public boolean getScrollableTracksViewportHeight() {
+            return false;
+        }
     }
 }
