@@ -15,6 +15,8 @@ public class BillItem {
     private String hsnCode;
     private String size;
     private String colour;
+    /** Unit cost/purchase price captured at sale time so historical profit never drifts. */
+    private BigDecimal costPrice;
     private BigDecimal unitPrice = BigDecimal.ZERO;
     private int quantity;
     private BigDecimal discountPercent = BigDecimal.ZERO;
@@ -44,6 +46,7 @@ public class BillItem {
         c.hsnCode = this.hsnCode;
         c.size = this.size;
         c.colour = this.colour;
+        c.costPrice = this.costPrice;
         c.unitPrice = this.unitPrice;
         c.quantity = this.quantity;
         c.discountPercent = this.discountPercent;
@@ -122,6 +125,14 @@ public class BillItem {
 
     public void setColour(String colour) {
         this.colour = colour;
+    }
+
+    public BigDecimal getCostPrice() {
+        return costPrice;
+    }
+
+    public void setCostPrice(BigDecimal costPrice) {
+        this.costPrice = costPrice;
     }
 
     public BigDecimal getUnitPrice() {

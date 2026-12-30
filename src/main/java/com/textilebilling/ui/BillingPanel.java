@@ -470,6 +470,7 @@ public class BillingPanel extends JPanel {
         line.setHsnCode(item.getProduct().getHsnCode());
         line.setSize(item.getVariant().getSize());
         line.setColour(item.getVariant().getColour());
+        line.setCostPrice(item.getVariant().getPurchasePrice());
         line.setUnitPrice(item.getVariant().getSellingPrice());
         line.setQuantity(1);
         line.setDiscountPercent(item.getVariant().getDiscountPercent());
